@@ -1,0 +1,167 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Enums
+enum UserRole {
+  STUDENT
+  TEACHER
+  ADMIN
+}
+
+enum MemberRole {
+  STUDENT
+  TEACHER
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+  VERY_HARD
+}
+
+// Models
+model User {
+  id            String   @id @default(cuid())
+  auth0Sub      String?  @unique @map("auth0_sub") // Auth0 user ID
+  email         String   @unique
+  name          String
+  role          UserRole @default(STUDENT)
+  emailVerified Boolean  @default(false) @map("email_verified")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  answerAttempts    AnswerAttempt[]
+  classroomsAsTeacher Classroom[]   @relation("TeacherClassrooms")
+  classroomMembers  ClassroomMember[]
+  progressMetrics   ProgressMetric[]
+  eventLogs         EventLog[]
+
+  @@map("users")
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  // Relations
+  questions       Question[]
+  progressMetrics ProgressMetric[]
+
+  @@map("categories")
+}
+
+model Question {
+  id         String     @id @default(cuid())
+  categoryId String     @map("category_id")
+  prompt     String
+  answer     String
+  difficulty Difficulty
+  createdAt  DateTime   @default(now()) @map("created_at")
+
+  // Relations
+  category       Category        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  answerAttempts AnswerAttempt[]
+
+  @@map("questions")
+}
+
+model AnswerAttempt {
+  id              String   @id @default(cuid())
+  userId          String   @map("user_id")
+  questionId      String   @map("question_id")
+  submittedAnswer String   @map("submitted_answer")
+  isCorrect       Boolean  @map("is_correct")
+  attemptedAt     DateTime @default(now()) @map("attempted_at")
+
+  // Relations
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question     Question       @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  feedbackLogs FeedbackLog[]
+
+  @@map("answer_attempts")
+}
+
+model FeedbackLog {
+  id           String   @id @default(cuid())
+  attemptId    String   @map("attempt_id")
+  modelName    String   @map("model_name")
+  feedbackText String   @map("feedback_text")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  // Relations
+  attempt AnswerAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+
+  @@map("feedback_logs")
+}
+
+model Classroom {
+  id        String   @id @default(cuid())
+  name      String
+  teacherId String?  @map("teacher_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  teacher User?           @relation("TeacherClassrooms", fields: [teacherId], references: [id], onDelete: SetNull)
+  members ClassroomMember[]
+
+  @@map("classrooms")
+}
+
+model ClassroomMember {
+  classroomId String     @map("classroom_id")
+  userId      String     @map("user_id")
+  role        MemberRole @default(STUDENT)
+  joinedAt    DateTime   @default(now()) @map("joined_at")
+
+  // Relations
+  classroom Classroom @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([classroomId, userId])
+  @@map("classroom_members")
+}
+
+model ProgressMetric {
+  id            String   @id @default(cuid())
+  userId        String   @map("user_id")
+  categoryId    String   @map("category_id")
+  attemptsCount Int      @default(0) @map("attempts_count")
+  correctCount  Int      @default(0) @map("correct_count")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, categoryId])
+  @@map("progress_metrics")
+}
+
+model EventLog {
+  id        String   @id @default(cuid())
+  userId    String?  @map("user_id")
+  eventType String   @map("event_type")
+  eventData Json     @default("{}") @map("event_data")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@map("event_logs")
+}

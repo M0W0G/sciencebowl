@@ -1,0 +1,57 @@
+{
+  "name": "sciencebowl",
+  "version": "1.0.0",
+  "description": "Project Overview: Science Bowl Prep Platform",
+  "main": "index.js",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:push": "prisma db push",
+    "db:studio": "prisma studio",
+    "db:seed": "tsx prisma/seed.ts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/M0W0G/sciencebowl.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/M0W0G/sciencebowl/issues"
+  },
+  "homepage": "https://github.com/M0W0G/sciencebowl#readme",
+  "dependencies": {
+    "@auth0/nextjs-auth0": "^3.8.0",
+    "@prisma/client": "^6.12.0",
+    "@radix-ui/react-slot": "^1.2.3",
+    "@types/node": "^24.0.14",
+    "@types/react": "^19.1.8",
+    "@types/react-dom": "^19.1.6",
+    "autoprefixer": "^10.4.21",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "cors": "^2.8.5",
+    "eslint": "^9.31.0",
+    "eslint-config-next": "^15.4.1",
+    "helmet": "^8.1.0",
+    "lucide-react": "^0.525.0",
+    "next": "^15.4.1",
+    "postcss": "^8.5.6",
+    "prisma": "^6.12.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "tailwind-merge": "^3.3.1",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.8.3"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.19"
+  }
+}
