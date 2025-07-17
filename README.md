@@ -190,3 +190,239 @@ model FeedbackLog {
 - Email verification tracking for account security
 - Parameterized queries via Prisma prevent SQL injection
 - Row-level security can be implemented for multi-tenant data
+
+# Proposed Question Hierarchy
+Arts
+  Visual Arts
+    Painting
+    Sculpture
+    Architecture
+    Photography
+    Graphic Design
+  Music
+    Classical (Baroque, Classical, Romantic, Modern)
+    Jazz
+    Rock & Pop
+    Hip-Hop & R&B
+    Folk & World Music
+  Theater & Film
+    Plays & Playwrights
+    Musicals
+    Directors
+    Actors & Actresses
+    Genres (Drama, Comedy, Documentary, Animation)
+  Fine Crafts
+    Ceramics
+    Textiles
+    Metalwork
+
+Literature
+  Periods & Movements
+    Ancient & Classical
+    Medieval
+    Renaissance
+    Romantic
+    Victorian
+    Modern & Postmodern
+  Forms & Genres
+    Poetry
+    Drama
+    Novel
+    Short Story
+    Epic
+  National Traditions
+    British
+    American
+    Russian
+    French
+    German
+    Latin American
+    Asian
+  Key Authors & Works
+    Shakespeare
+    Austen
+    Tolstoy
+    Achebe
+    Borges
+    Morrison
+    …etc.
+
+History
+  Ancient
+    Mesopotamia, Egypt, Greece, Rome, Persia
+  Medieval
+    Byzantine, Carolingian, Islamic Golden Age, Crusades
+  Early Modern
+    Renaissance, Reformation, Ottoman Empire, Age of Exploration
+  Modern
+    Enlightenment, French Revolution, 19th-Century Europe
+    World Wars, Cold War, Decolonization, Contemporary
+  Regional Histories
+    European
+    Asian
+    African
+    Middle Eastern
+    Americas (North, Latin)
+    Oceanian
+  U.S. History
+    Colonial & Revolutionary
+    Civil War & Reconstruction
+    Gilded Age & Progressive Era
+    WWI & WWII
+    Civil Rights Movement
+    Late 20th / 21st Century
+
+Science & Mathematics
+  Biology
+    Cell & Molecular
+    Genetics & Evolution
+    Ecology & Conservation
+    Botany & Zoology
+    Physiology & Anatomy
+  Chemistry
+    Organic
+    Inorganic
+    Physical
+    Analytical
+    Biochemistry
+  Physics
+    Mechanics
+    Electromagnetism
+    Thermodynamics & Statistical
+    Quantum Mechanics
+    Relativity
+    Particle & Astrophysics
+  Earth & Space
+    Geology & Paleontology
+    Meteorology & Climatology
+    Oceanography
+    Astronomy & Cosmology
+  Mathematics
+    Algebra & Number Theory
+    Geometry & Topology
+    Calculus & Analysis
+    Probability & Statistics
+    Combinatorics
+  Computer Science
+    Algorithms & Data Structures
+    Theory of Computation
+    Artificial Intelligence & Machine Learning
+    Cryptography
+    Systems & Networks
+    Programming Languages
+
+Social Sciences
+  Economics
+    Microeconomics
+    Macroeconomics
+    International Trade
+    Behavioral Economics
+    Economic History
+  Political Science
+    Political Theory
+    Comparative Politics
+    International Relations
+    Public Policy
+  Anthropology
+    Cultural
+    Physical
+    Archaeology
+    Linguistic
+  Sociology
+    Social Theory
+    Institutions (Family, Religion, Education)
+    Demography
+  Psychology
+    Cognitive
+    Developmental
+    Clinical
+    Social
+    Neuroscience
+
+Geography
+  Physical Geography
+    Landforms
+    Climate Zones
+    Biomes
+    Hydrology
+  Human Geography
+    Population & Urban
+    Cultural & Economic
+    Political Boundaries
+    Cartography & GIS
+  Regional
+    Africa
+    Asia
+    Europe
+    North America
+    South America
+    Oceania
+    Antarctica
+  Countries & Capitals
+
+Religion & Mythology
+  World Religions
+    Hinduism
+    Buddhism
+    Judaism
+    Christianity
+    Islam
+    Sikhism
+    Taoism / Confucianism
+  Mythological Traditions
+    Greek & Roman
+    Norse
+    Egyptian
+    Celtic
+    Mesoamerican
+    Hindu
+  Sacred Texts & Figures
+    Vedas, Bible, Quran, Tripitaka, Torah, etc.
+
+Philosophy
+  Ancient (Pre-Socratic, Socratic, Hellenistic)
+  Medieval (Scholasticism)
+  Modern (Rationalism, Empiricism, Idealism)
+  Contemporary (Analytic, Continental)
+  Branches
+    Ethics
+    Logic
+    Metaphysics
+    Epistemology
+    Aesthetics
+    Political Philosophy
+
+Popular Culture
+  Film & Television
+    Directors, Actors
+    Genres, Awards, History
+  Music & Pop Icons
+    Artists, Albums, Awards
+  Sports
+    Team Sports (Football, Baseball, Soccer)
+    Individual Sports (Tennis, Track, Martial Arts)
+    Olympics
+    Records & Athletes
+  Video Games
+    Consoles & Franchises
+    Developers & Esports
+  Comics & Graphic Novels
+    Superheroes, Manga, Indie
+  Internet Culture
+    Memes, Viral Trends, Platforms
+
+Language & Linguistics
+  Language Families
+  Phonetics & Phonology
+  Morphology & Syntax
+  Semantics & Pragmatics
+  Historical Linguistics
+  Scripts & Writing Systems
+
+Miscellaneous & Formats
+  Riddles & Puzzles
+  Wordplay (Anagrams, Palindromes, Puns)
+  Logic Games
+  Quiz-bowl Formats
+    Tossup Questions
+    Bonus (Part 1/2/3) Structures

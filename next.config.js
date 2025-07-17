@@ -1,8 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   experimental: {
-    // Suppress hydration warnings caused by browser extensions
-    suppressHydrationWarning: true
+    // React compiler and other Next.js experimental features
   }
 }
 
