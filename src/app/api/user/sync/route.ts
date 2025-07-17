@@ -7,36 +7,53 @@ export async function POST(request: NextRequest) {
     // For Next.js 15 App Router, getSession() doesn't need parameters
     const session = await getSession()
     
-    console.log('Raw session:', session)
+    console.log('🔍 Raw session:', JSON.stringify(session, null, 2))
     
     if (!session?.user) {
+      console.log('❌ No session or user found')
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    console.log('Session user data:', session.user)
+    console.log('👤 Session user data:', JSON.stringify(session.user, null, 2))
+
+    // Get user data with fallbacks and proper field mapping
+    const userData = {
+      sub: session.user.sub,
+      email: session.user.email,
+      name: session.user.name || session.user.nickname || session.user.email?.split('@')[0] || 'User',
+      email_verified: session.user.email_verified || session.user.emailVerified || false
+    }
+
+    console.log('🔧 Processed user data:', JSON.stringify(userData, null, 2))
 
     // Check if we have the required data
-    if (!session.user.sub || !session.user.email) {
+    if (!userData.sub || !userData.email) {
+      console.log('❌ Missing required user data:', {
+        sub: userData.sub,
+        email: userData.email,
+        originalUser: session.user
+      })
       return NextResponse.json({ 
         error: 'Missing required user data',
         debug: { 
-          sub: session.user.sub, 
-          email: session.user.email,
+          sub: userData.sub, 
+          email: userData.email,
+          originalUserKeys: Object.keys(session.user),
           allUserData: session.user
         }
       }, { status: 400 })
     }
 
-    const user = await syncUserWithDatabase({
-      sub: session.user.sub,
-      name: session.user.name || session.user.email,
-      email: session.user.email,
-      email_verified: session.user.email_verified || false
-    })
+    console.log('✅ Syncing user with database...')
+    const user = await syncUserWithDatabase(userData)
+    console.log('✅ User synced successfully:', user.email)
 
     return NextResponse.json({ user })
   } catch (error) {
-    console.error('Error syncing user:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    console.error('❌ Error syncing user:', error)
+    return NextResponse.json({ 
+      error: 'Internal server error',
+      details: error instanceof Error ? error.message : 'Unknown error'
+    }, { status: 500 })
   }
 }

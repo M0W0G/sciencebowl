@@ -1,11 +1,12 @@
 import { withMiddlewareAuthRequired } from '@auth0/nextjs-auth0/edge'
 
-export default withMiddlewareAuthRequired()
+// Keep middleware disabled for now until auth is stable
+// export default withMiddlewareAuthRequired()
 
 export const config = {
   matcher: [
     '/dashboard/:path*',
-    '/practice/:path*',
+    // '/practice/:path*',  // Keep disabled
     '/analytics/:path*',
     '/teams/:path*',
     '/api/protected/:path*'

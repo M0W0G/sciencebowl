@@ -32,6 +32,17 @@ enum Difficulty {
   VERY_HARD
 }
 
+enum QuestionType {
+  TOSSUP
+  BONUS
+  MULTIPLE_CHOICE
+}
+
+enum SchoolLevel {
+  MIDDLE_SCHOOL
+  HIGH_SCHOOL
+}
+
 // Models
 model User {
   id            String   @id @default(cuid())
@@ -57,9 +68,13 @@ model Category {
   id          String   @id @default(cuid())
   name        String   @unique
   description String?
+  parentId    String?  @map("parent_id")
+  topicPath   String?  @map("topic_path") // e.g., "science-mathematics.biology.genetics-evolution"
   createdAt   DateTime @default(now()) @map("created_at")
 
   // Relations
+  parent          Category?        @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: Cascade)
+  children        Category[]       @relation("CategoryHierarchy")
   questions       Question[]
   progressMetrics ProgressMetric[]
 
@@ -67,12 +82,22 @@ model Category {
 }
 
 model Question {
-  id         String     @id @default(cuid())
-  categoryId String     @map("category_id")
-  prompt     String
-  answer     String
-  difficulty Difficulty
-  createdAt  DateTime   @default(now()) @map("created_at")
+  id          String        @id @default(cuid())
+  categoryId  String        @map("category_id")
+  prompt      String
+  answer      String
+  explanation String?       // Additional explanation for the answer
+  difficulty  Difficulty
+  questionType QuestionType @default(TOSSUP) @map("question_type")
+  schoolLevel SchoolLevel?  @map("school_level")
+  sourceSet   String?       @map("source_set") // e.g., "2018 High School Sample Questions Set 1"
+  year        Int?          // Year the question was from
+  roundNumber Int?          @map("round_number") // Round number in the set
+  questionNumber Int?        @map("question_number") // Question number in the round
+  imageUrl    String?       @map("image_url") // URL to any associated image
+  metadata    Json          @default("{}") // Additional metadata as JSON
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
 
   // Relations
   category       Category        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
