@@ -1,13 +1,39 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { useRouter } from 'next/navigation'
 import { TopicNavigation } from '@/components/topic-navigation'
-import { type Topic } from '@/data/topics'
+import { type Topic } from '@/types/categories'
 import { BookOpen, Play, BarChart } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
+interface Stats {
+  totalQuestions: number;
+  totalCategories: number;
+  questionTypes: Record<string, number>;
+  difficulties: Record<string, number>;
+}
+
 export default function PracticePage() {
+  const router = useRouter()
   const [selectedTopic, setSelectedTopic] = useState<Topic | null>(null)
+  const [stats, setStats] = useState<Stats | null>(null)
+
+  useEffect(() => {
+    fetchStats()
+  }, [])
+
+  const fetchStats = async () => {
+    try {
+      const response = await fetch('/api/stats')
+      if (response.ok) {
+        const data = await response.json()
+        setStats(data)
+      }
+    } catch (error) {
+      console.error('Failed to fetch stats:', error)
+    }
+  }
 
   const handleTopicSelect = (topic: Topic) => {
     setSelectedTopic(topic)
@@ -59,15 +85,17 @@ export default function PracticePage() {
                 {/* Topic Stats */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
                   <div className="bg-blue-50 rounded-lg p-4 text-center">
-                    <div className="text-2xl font-bold text-blue-600">245</div>
+                    <div className="text-2xl font-bold text-blue-600">
+                      {selectedTopic.questionCount || 0}
+                    </div>
                     <div className="text-sm text-gray-600">Available Questions</div>
                   </div>
                   <div className="bg-green-50 rounded-lg p-4 text-center">
-                    <div className="text-2xl font-bold text-green-600">87%</div>
+                    <div className="text-2xl font-bold text-green-600">--</div>
                     <div className="text-sm text-gray-600">Your Accuracy</div>
                   </div>
                   <div className="bg-purple-50 rounded-lg p-4 text-center">
-                    <div className="text-2xl font-bold text-purple-600">23</div>
+                    <div className="text-2xl font-bold text-purple-600">--</div>
                     <div className="text-sm text-gray-600">Completed</div>
                   </div>
                 </div>
@@ -106,7 +134,10 @@ export default function PracticePage() {
                       <p className="text-sm text-gray-600 mb-4">
                         Jump right into practicing with random questions from this topic.
                       </p>
-                      <Button className="w-full">
+                      <Button 
+                        className="w-full"
+                        onClick={() => router.push(`/practice/configure?categoryId=${selectedTopic.id}`)}
+                      >
                         Start Practice
                       </Button>
                     </div>
@@ -119,7 +150,11 @@ export default function PracticePage() {
                       <p className="text-sm text-gray-600 mb-4">
                         AI-powered practice that adapts to your skill level and focuses on weak areas.
                       </p>
-                      <Button variant="outline" className="w-full">
+                      <Button 
+                        variant="outline" 
+                        className="w-full"
+                        onClick={() => router.push(`/practice/configure?categoryId=${selectedTopic.id}&mode=adaptive`)}
+                      >
                         Start Adaptive
                       </Button>
                     </div>
@@ -141,11 +176,15 @@ export default function PracticePage() {
                 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-md mx-auto">
                   <div className="text-center">
-                    <div className="text-2xl font-bold text-blue-600">1,247</div>
+                    <div className="text-2xl font-bold text-blue-600">
+                      {stats?.totalQuestions || 0}
+                    </div>
                     <div className="text-sm text-gray-600">Total Questions</div>
                   </div>
                   <div className="text-center">
-                    <div className="text-2xl font-bold text-green-600">11</div>
+                    <div className="text-2xl font-bold text-green-600">
+                      {stats?.totalCategories || 0}
+                    </div>
                     <div className="text-sm text-gray-600">Major Categories</div>
                   </div>
                 </div>

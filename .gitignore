@@ -100,3 +100,7 @@ pnpm-lock.yaml
 yarn.lock
 
 /generated/prisma
+
+
+# Folder with questions + IMages
+/Scibowl_Questions-master/

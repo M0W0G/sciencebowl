@@ -91,6 +91,191 @@ Our platform employs a clean, modern design language focused on educational clar
 
 This design language prioritizes accessibility, educational focus, and competitive readiness while maintaining a professional yet approachable aesthetic.
 
+## Development Commands
+
+### Frontend Development
+```bash
+# Start development server
+npm run dev
+
+# Build for production
+npm run build
+
+# Start production server
+npm run start
+
+# Run linting
+npm run lint
+```
+
+### Database Management
+```bash
+# Generate Prisma client after schema changes
+npm run db:generate
+
+# Create and apply new migration
+npm run db:migrate
+
+# Push schema changes to database (development only)
+npm run db:push
+
+# Open Prisma Studio database browser
+npm run db:studio
+
+# Reset database (WARNING: destroys all data)
+npx prisma migrate reset
+
+# Deploy migrations to production
+npx prisma migrate deploy
+
+# View migration status
+npx prisma migrate status
+```
+
+### Data Import & Seeding
+```bash
+# Import Science Bowl questions from dataset
+npm run questions:import-tossups-simple
+
+# Seed database with initial categories
+npx prisma db seed
+
+# Import specific question types
+npm run questions:import-tossups
+npm run questions:import-bonuses
+
+# Run verification scripts
+npx tsx scripts/verify-import.ts
+```
+
+### Testing & Quality
+```bash
+# Run all tests
+npm test
+
+# Run tests in watch mode
+npm run test:watch
+
+# Run type checking
+npm run typecheck
+
+# Format code
+npm run format
+
+# Run full quality check (lint + typecheck + build)
+npm run check
+```
+
+### Docker Development
+```bash
+# Start database with Docker Compose
+docker-compose up -d db
+
+# Stop all containers
+docker-compose down
+
+# View logs
+docker-compose logs -f
+
+# Rebuild containers
+docker-compose up --build
+```
+
+### Deployment
+```bash
+# Deploy to Vercel
+vercel --prod
+
+# Check deployment status
+vercel ls
+
+# View deployment logs
+vercel logs
+```
+
+### Environment Setup
+```bash
+# Copy environment template
+cp .env.example .env.local
+
+# Install dependencies
+npm install
+
+# Set up git hooks
+npx husky install
+
+# Initialize database
+npm run db:migrate
+npm run db:seed
+```
+
+### Useful Development URLs
+- **Local Development**: http://localhost:3000
+- **Prisma Studio**: http://localhost:5555 (after running `npm run db:studio`)
+- **API Routes**: http://localhost:3000/api/*
+- **Database Connection**: Check `.env.local` for `DATABASE_URL`
+
+### Production Checklist
+1. Run `npm run build` - ensure production build succeeds
+2. Run `npm run lint` - fix any linting issues
+3. Run `npm run typecheck` - resolve TypeScript errors
+4. Test database migrations on staging environment
+5. Verify environment variables are set correctly
+6. Run `npm run db:migrate` in production
+7. Deploy frontend to Vercel
+8. Verify Auth0 configuration and callbacks
+
+## Recent Updates & Features
+
+### Database Schema Enhancements
+- **Enhanced Question Model**: Updated to support both text and image-based questions with separate fields for question images (`questionImageUrl`) and answer images (`answerImageUrl`)
+- **Multiple Answer Support**: Added `QuestionAnswer` model to handle questions with multiple correct answers
+- **Question Types**: Added `SHORT_ANSWER` type to support Science Bowl "SA" questions alongside existing `TOSSUP`, `BONUS`, and `MULTIPLE_CHOICE` types
+- **Flexible Content**: Questions can now have optional text prompts (for image-only questions) and comprehensive metadata storage via JSON fields
+
+### Import System
+- **Science Bowl Dataset Integration**: Built comprehensive import system for Science Bowl questions with image support
+- **Batch Processing**: Efficient category creation and question import with proper relationship handling
+- **Data Validation**: Structured import process with error handling and data integrity checks
+
+### Authentication & Security
+- **Auth0 Integration**: Complete OAuth implementation with user synchronization
+- **Protected Routes**: Middleware-based route protection for authenticated content
+- **User Management**: Automatic user creation and sync with Auth0 profiles
+
+### Frontend Features
+- **Modern UI**: Responsive design with Tailwind CSS and Shadcn/UI components
+- **Navigation**: Comprehensive topic navigation with hierarchical category browsing
+- **Practice System**: Complete practice workflow with configuration, session management, and results
+- **User Dashboard**: Performance tracking and progress visualization
+
+### Practice System Architecture
+The practice system consists of three main components:
+
+1. **Topic Selection** (`/practice`)
+   - Browse topics dynamically loaded from database
+   - View question counts per category
+   - Select categories and subcategories for practice
+
+2. **Practice Configuration** (`/practice/configure`)
+   - Customize number of questions (1-100)
+   - Select question types (Tossup, Bonus, Multiple Choice, Short Answer)
+   - Choose difficulty levels (Easy, Medium, Hard, Very Hard)
+   - Pick practice mode (Flashcard, Timed, Adaptive)
+   - Configure additional options (randomization, explanations, time limits)
+
+3. **Practice Session** (`/practice/session`)
+   - Flashcard-style interface with show/hide answers
+   - Self-evaluation system (correct/incorrect tracking)
+   - Progress tracking and time monitoring
+   - Navigation between questions
+
+4. **Results & Analytics** (`/practice/results`)
+   - Performance summary with accuracy calculations
+   - Time tracking and speed analysis
+   - Grade assessment and improvement recommendations
+   - Options to retry or return to topic selection
+
 ## Database Schema
 
 **Technology Stack:**
@@ -426,3 +611,79 @@ Miscellaneous & Formats
   Quiz-bowl Formats
     Tossup Questions
     Bonus (Part 1/2/3) Structures
+
+Metrics we want to consider tracking
+1. Accuracy & Coverage
+Category/Sub-category Accuracy
+
+% correct out of total attempts for each topic (e.g. “Genetics: 62.345%”, “Electric Circuits: 78.912%”).
+
+Difficulty-Level Accuracy
+
+Accuracy broken out by question difficulty (easy/medium/hard).
+
+Question Exposure Coverage
+
+unique questions attempted per topic versus total available, to spot areas never or rarely practiced.
+2. Speed & Fluency
+Average Response Time
+
+Mean time to answer questions overall and by topic (e.g. “Optics questions take avg 45.123 s”).
+
+Time-to-Correct vs Time-to-Incorrect
+
+Compare how fast correct answers are vs incorrect ones—long, uncertain pauses may flag guesswork.
+
+3. Learning Progress Over Time
+Rolling Accuracy Trend
+
+7-day (or session-count) moving average of overall accuracy to show upward/downward momentum.
+
+Improvement Rate
+
+Δ% accuracy week-over-week or session-over-session, per topic.
+
+4. Mastery & Retention
+Spaced-Repetition Retention
+
+When a question/concept is re-tested after N days, record retention rate (e.g. “Day 1 retention 85.000%,” “Day 7 retention 70.123%”).
+
+Mastery Level
+
+Assign each concept a “mastery score” (0–1) based on correct streaks and time since last mistake.
+
+5. Error Analysis
+Error-Type Breakdown
+
+Tag mistakes (e.g. arithmetic slip, concept confusion, misread prompt) and count frequency by type.
+
+Top Mistaken Concepts
+
+List the 5 concepts with the highest error counts or lowest accuracy.
+
+6. Engagement & Behavioral Signals
+Session Length & Question Volume
+
+Correlate session duration or # of questions with accuracy to find optimal study “dose.”
+
+Time-of-Day Performance
+
+Track whether morning vs evening sessions yield better accuracy.
+
+7. Comparative & Normative Metrics
+Percentile Rank
+
+Show how a student’s accuracy on a topic compares to the platform median (e.g. “You’re in the 30th percentile on Mechanics”).
+
+Pacing Benchmarks
+
+Recommended vs actual practice frequency per topic (e.g. “Recommended: 5 per week; You did 2”).
+
+8. Follow-Through & Feedback Uptake
+Explanation Review Rate
+
+% of times a student opens the detailed feedback after an incorrect answer.
+
+Post-Feedback Improvement
+
+Accuracy on questions of the same concept before vs after reading feedback explanations.

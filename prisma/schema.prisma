@@ -36,6 +36,7 @@ enum QuestionType {
   TOSSUP
   BONUS
   MULTIPLE_CHOICE
+  SHORT_ANSWER
 }
 
 enum SchoolLevel {
@@ -78,14 +79,18 @@ model Category {
   questions       Question[]
   progressMetrics ProgressMetric[]
 
+  // Indexes for efficient category queries
+  @@index([name])
+  @@index([parentId])
+  @@index([topicPath])
   @@map("categories")
 }
 
 model Question {
   id          String        @id @default(cuid())
   categoryId  String        @map("category_id")
-  prompt      String
-  answer      String
+  prompt      String?       // Text question prompt (null if question is image-only)
+  answer      String        // The correct answer(s)
   explanation String?       // Additional explanation for the answer
   difficulty  Difficulty
   questionType QuestionType @default(TOSSUP) @map("question_type")
@@ -94,7 +99,8 @@ model Question {
   year        Int?          // Year the question was from
   roundNumber Int?          @map("round_number") // Round number in the set
   questionNumber Int?        @map("question_number") // Question number in the round
-  imageUrl    String?       @map("image_url") // URL to any associated image
+  questionImageUrl String?   @map("question_image_url") // URL to question image
+  answerImageUrl String?     @map("answer_image_url") // URL to answer image
   metadata    Json          @default("{}") // Additional metadata as JSON
   createdAt   DateTime      @default(now()) @map("created_at")
   updatedAt   DateTime      @updatedAt @map("updated_at")
@@ -102,8 +108,47 @@ model Question {
   // Relations
   category       Category        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   answerAttempts AnswerAttempt[]
+  questionAnswers QuestionAnswer[] // For multiple correct answers
+  bonusQuestionParts BonusQuestionPart[] // For bonus question parts
 
+  // Indexes for efficient querying
+  @@index([categoryId])
+  @@index([questionType])
+  @@index([schoolLevel])
+  @@index([difficulty])
+  @@index([categoryId, questionType])
+  @@index([categoryId, schoolLevel])
+  @@index([categoryId, difficulty])
   @@map("questions")
+}
+
+model QuestionAnswer {
+  id         String   @id @default(cuid())
+  questionId String   @map("question_id")
+  answer     String   // Individual correct answer
+  isCorrect  Boolean  @default(true) @map("is_correct")
+  orderIndex Int?     @map("order_index") // For ordering multiple answers
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  // Relations
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@map("question_answers")
+}
+
+model BonusQuestionPart {
+  id         String   @id @default(cuid())
+  questionId String   @map("question_id")
+  partText   String   @map("part_text")
+  answer     String
+  pointValue Int      @map("point_value") @default(10)
+  partNumber Int      @map("part_number") // 1, 2, or 3
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  // Relations
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@map("bonus_question_parts")
 }
 
 model AnswerAttempt {

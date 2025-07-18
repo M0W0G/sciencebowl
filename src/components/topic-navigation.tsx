@@ -1,9 +1,9 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { ChevronDown, ChevronRight, Search, BookOpen, Filter } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { topicHierarchy, type Topic } from '@/data/topics'
+import { type Topic } from '@/types/categories'
 import { cn } from '@/lib/utils'
 
 interface TopicNodeProps {
@@ -100,6 +100,12 @@ function TopicNode({
           {topic.name}
         </span>
         
+        {topic.questionCount !== undefined && topic.questionCount > 0 && (
+          <span className="text-xs text-blue-600 bg-blue-50 px-2 py-1 rounded-full ml-2">
+            {topic.questionCount}
+          </span>
+        )}
+        
         {topic.description && (
           <span className="text-xs text-gray-500 ml-2 hidden lg:block">
             {topic.description}
@@ -135,6 +141,29 @@ export function TopicNavigation({ onTopicSelect, className }: TopicNavigationPro
   const [searchTerm, setSearchTerm] = useState('')
   const [expandedTopics, setExpandedTopics] = useState<Set<string>>(new Set())
   const [showOnlyLeaves, setShowOnlyLeaves] = useState(false)
+  const [topics, setTopics] = useState<Topic[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    fetchCategories()
+  }, [])
+
+  const fetchCategories = async () => {
+    try {
+      setLoading(true)
+      const response = await fetch('/api/categories')
+      if (!response.ok) {
+        throw new Error('Failed to fetch categories')
+      }
+      const data = await response.json()
+      setTopics(data)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load categories')
+    } finally {
+      setLoading(false)
+    }
+  }
 
   const handleToggleExpand = (id: string) => {
     setExpandedTopics(prev => {
@@ -164,7 +193,7 @@ export function TopicNavigation({ onTopicSelect, className }: TopicNavigationPro
       })
     }
     
-    collectIds(topicHierarchy)
+    collectIds(topics)
     setExpandedTopics(allIds)
   }
 
@@ -174,7 +203,7 @@ export function TopicNavigation({ onTopicSelect, className }: TopicNavigationPro
 
   // Filter topics based on search term and leaf-only setting
   const filteredTopics = useMemo(() => {
-    if (!searchTerm && !showOnlyLeaves) return topicHierarchy
+    if (!searchTerm && !showOnlyLeaves) return topics
     
     const filterTopics = (topics: Topic[]): Topic[] => {
       return topics.filter(topic => {
@@ -196,8 +225,8 @@ export function TopicNavigation({ onTopicSelect, className }: TopicNavigationPro
       })
     }
     
-    return filterTopics(topicHierarchy)
-  }, [searchTerm, showOnlyLeaves])
+    return filterTopics(topics)
+  }, [searchTerm, showOnlyLeaves, topics])
 
   return (
     <div className={cn("bg-white border border-gray-200 rounded-lg shadow-sm", className)}>
@@ -258,7 +287,24 @@ export function TopicNavigation({ onTopicSelect, className }: TopicNavigationPro
       
       {/* Topic Tree */}
       <div className="max-h-96 overflow-y-auto p-2">
-        {filteredTopics.length === 0 ? (
+        {loading ? (
+          <div className="text-center py-8 text-gray-500">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto mb-2"></div>
+            <p className="text-sm">Loading categories...</p>
+          </div>
+        ) : error ? (
+          <div className="text-center py-8 text-red-500">
+            <p className="text-sm">{error}</p>
+            <Button 
+              onClick={fetchCategories}
+              variant="outline"
+              size="sm"
+              className="mt-2"
+            >
+              Retry
+            </Button>
+          </div>
+        ) : filteredTopics.length === 0 ? (
           <div className="text-center py-8 text-gray-500">
             <Search className="w-8 h-8 mx-auto mb-2 text-gray-300" />
             <p className="text-sm">No topics found matching "{searchTerm}"</p>
@@ -283,7 +329,7 @@ export function TopicNavigation({ onTopicSelect, className }: TopicNavigationPro
       {/* Footer */}
       <div className="px-4 py-2 border-t border-gray-200 bg-gray-50 rounded-b-lg">
         <p className="text-xs text-gray-500">
-          {topicHierarchy.length} main categories • Click any topic to explore questions
+          {topics.length} main categories • Click any topic to explore questions
         </p>
       </div>
     </div>
