@@ -42,8 +42,33 @@ export async function POST(request: Request) {
 
     if (totalCount === 0) {
       return NextResponse.json(
-        { error: 'No questions found matching the criteria' },
+        { 
+          error: 'No questions found matching the criteria',
+          details: {
+            categoryId: config.categoryId,
+            questionTypes: config.questionTypes,
+            difficulties: config.difficulties,
+            availableCount: 0
+          }
+        },
         { status: 404 }
+      );
+    }
+
+    // Validate that requested count doesn't exceed available count
+    if (config.questionCount > totalCount) {
+      return NextResponse.json(
+        { 
+          error: `Requested ${config.questionCount} questions but only ${totalCount} available with current filters`,
+          details: {
+            requested: config.questionCount,
+            available: totalCount,
+            categoryId: config.categoryId,
+            questionTypes: config.questionTypes,
+            difficulties: config.difficulties
+          }
+        },
+        { status: 400 }
       );
     }
 

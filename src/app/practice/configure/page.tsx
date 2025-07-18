@@ -78,6 +78,9 @@ function PracticeConfigContent() {
   
   const [selectedCategory, setSelectedCategory] = useState<Topic | null>(null)
   const [loading, setLoading] = useState(true)
+  const [availableCount, setAvailableCount] = useState<number | null>(null)
+  const [countLoading, setCountLoading] = useState(false)
+  const [validationError, setValidationError] = useState<string | null>(null)
   const [config, setConfig] = useState<PracticeConfig>({
     categoryId: '',
     questionCount: 10,
@@ -113,6 +116,66 @@ function PracticeConfigContent() {
     }
   }
 
+  const fetchAvailableCount = async () => {
+    if (!config.categoryId || config.questionTypes.length === 0 || config.difficulties.length === 0) {
+      setAvailableCount(null)
+      return
+    }
+
+    setCountLoading(true)
+    setValidationError(null)
+
+    try {
+      const response = await fetch('/api/practice/available-count', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          categoryId: config.categoryId,
+          questionTypes: config.questionTypes,
+          difficulties: config.difficulties
+        }),
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        setAvailableCount(data.availableCount)
+        
+        // Validate question count
+        if (config.questionCount > data.availableCount) {
+          setValidationError(`Only ${data.availableCount} questions available with current filters`)
+        }
+      } else {
+        console.error('Failed to fetch available count')
+        setAvailableCount(null)
+      }
+    } catch (error) {
+      console.error('Error fetching available count:', error)
+      setAvailableCount(null)
+    } finally {
+      setCountLoading(false)
+    }
+  }
+
+  // Fetch available count when filters change
+  useEffect(() => {
+    if (config.categoryId) {
+      fetchAvailableCount()
+    }
+  }, [config.categoryId, config.questionTypes, config.difficulties])
+
+  // Validate question count when it changes
+  useEffect(() => {
+    if (availableCount !== null) {
+      if (config.questionCount > availableCount) {
+        setValidationError(`Only ${availableCount} questions available with current filters`)
+      } else {
+        setValidationError(null)
+      }
+    }
+  }, [config.questionCount, availableCount])
+
   const handleQuestionTypeChange = (type: string, checked: boolean) => {
     setConfig(prev => ({
       ...prev,
@@ -140,6 +203,17 @@ function PracticeConfigContent() {
     
     if (config.difficulties.length === 0) {
       alert('Please select at least one difficulty level')
+      return
+    }
+
+    // Validate available count
+    if (availableCount !== null && config.questionCount > availableCount) {
+      alert(`Cannot start practice: Only ${availableCount} questions available with current filters. Please reduce the number of questions or adjust your filters.`)
+      return
+    }
+
+    if (validationError) {
+      alert(`Cannot start practice: ${validationError}`)
       return
     }
 
@@ -236,14 +310,43 @@ function PracticeConfigContent() {
                     id="questionCount"
                     type="number"
                     min="1"
-                    max="100"
+                    max={availableCount || 100}
                     value={config.questionCount}
                     onChange={(e) => setConfig(prev => ({ 
                       ...prev, 
                       questionCount: parseInt(e.target.value) || 10 
                     }))}
-                    className="mt-2"
+                    className={`mt-2 ${validationError ? 'border-red-500' : ''}`}
                   />
+                  <div className="mt-2 flex items-center justify-between text-sm">
+                    <div className="flex items-center gap-2">
+                      {countLoading ? (
+                        <div className="flex items-center gap-1 text-gray-500">
+                          <div className="w-3 h-3 border border-gray-300 border-t-blue-500 rounded-full animate-spin"></div>
+                          Checking availability...
+                        </div>
+                      ) : availableCount !== null ? (
+                        <span className={`${availableCount === 0 ? 'text-red-600' : 'text-gray-600'}`}>
+                          {availableCount} questions available
+                        </span>
+                      ) : null}
+                    </div>
+                    {validationError && (
+                      <span className="text-red-600 text-sm">{validationError}</span>
+                    )}
+                  </div>
+                  {availableCount === 0 && (
+                    <div className="mt-2 p-3 bg-yellow-50 border border-yellow-200 rounded-md">
+                      <p className="text-sm text-yellow-800">
+                        <strong>No questions found!</strong> Try adjusting your filters:
+                      </p>
+                      <ul className="text-sm text-yellow-700 mt-1 ml-4 list-disc">
+                        <li>Select more question types</li>
+                        <li>Include more difficulty levels</li>
+                        <li>Try a different category</li>
+                      </ul>
+                    </div>
+                  )}
                 </div>
 
                 {/* Question Types */}
@@ -268,6 +371,9 @@ function PracticeConfigContent() {
                       </div>
                     ))}
                   </div>
+                  {config.questionTypes.length === 0 && (
+                    <p className="text-sm text-red-600 mt-2">Please select at least one question type</p>
+                  )}
                 </div>
 
                 {/* Difficulty Levels */}
@@ -289,6 +395,9 @@ function PracticeConfigContent() {
                       </div>
                     ))}
                   </div>
+                  {config.difficulties.length === 0 && (
+                    <p className="text-sm text-red-600 mt-2">Please select at least one difficulty level</p>
+                  )}
                 </div>
               </CardContent>
             </Card>
@@ -464,10 +573,16 @@ function PracticeConfigContent() {
                   onClick={handleStartPractice}
                   className="w-full mt-6"
                   size="lg"
-                  disabled={config.questionTypes.length === 0 || config.difficulties.length === 0}
+                  disabled={
+                    config.questionTypes.length === 0 || 
+                    config.difficulties.length === 0 ||
+                    countLoading ||
+                    !!validationError ||
+                    (availableCount !== null && config.questionCount > availableCount)
+                  }
                 >
                   <Play className="w-5 h-5 mr-2" />
-                  Start Practice
+                  {countLoading ? 'Checking...' : 'Start Practice'}
                 </Button>
               </CardContent>
             </Card>
