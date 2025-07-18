@@ -44,6 +44,18 @@ enum SchoolLevel {
   HIGH_SCHOOL
 }
 
+enum SessionType {
+  FLASHCARD
+  TIMED
+  ADAPTIVE
+}
+
+enum SessionStatus {
+  ACTIVE
+  COMPLETED
+  ABANDONED
+}
+
 // Models
 model User {
   id            String   @id @default(cuid())
@@ -56,11 +68,14 @@ model User {
   updatedAt     DateTime @updatedAt @map("updated_at")
 
   // Relations
-  answerAttempts    AnswerAttempt[]
-  classroomsAsTeacher Classroom[]   @relation("TeacherClassrooms")
-  classroomMembers  ClassroomMember[]
-  progressMetrics   ProgressMetric[]
-  eventLogs         EventLog[]
+  answerAttempts      AnswerAttempt[]
+  classroomsAsTeacher Classroom[]       @relation("TeacherClassrooms")
+  classroomMembers    ClassroomMember[]
+  progressMetrics     ProgressMetric[]
+  eventLogs           EventLog[]
+  practiceSessions    PracticeSession[]
+  userAnalytics       UserAnalytics?
+  categoryAnalytics   CategoryAnalytics[]
 
   @@map("users")
 }
@@ -74,10 +89,12 @@ model Category {
   createdAt   DateTime @default(now()) @map("created_at")
 
   // Relations
-  parent          Category?        @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: Cascade)
-  children        Category[]       @relation("CategoryHierarchy")
-  questions       Question[]
-  progressMetrics ProgressMetric[]
+  parent            Category?           @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: Cascade)
+  children          Category[]          @relation("CategoryHierarchy")
+  questions         Question[]
+  progressMetrics   ProgressMetric[]
+  practiceSessions  PracticeSession[]
+  categoryAnalytics CategoryAnalytics[]
 
   // Indexes for efficient category queries
   @@index([name])
@@ -155,15 +172,22 @@ model AnswerAttempt {
   id              String   @id @default(cuid())
   userId          String   @map("user_id")
   questionId      String   @map("question_id")
+  sessionId       String?  @map("session_id") // Optional for backward compatibility
   submittedAnswer String   @map("submitted_answer")
   isCorrect       Boolean  @map("is_correct")
+  responseTime    Int?     @map("response_time") // in milliseconds
   attemptedAt     DateTime @default(now()) @map("attempted_at")
 
   // Relations
-  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  question     Question       @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question     Question        @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  session      PracticeSession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
   feedbackLogs FeedbackLog[]
 
+  // Indexes for analytics performance
+  @@index([userId, attemptedAt])
+  @@index([questionId, isCorrect])
+  @@index([sessionId])
   @@map("answer_attempts")
 }
 
@@ -234,4 +258,81 @@ model EventLog {
   user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@map("event_logs")
+}
+
+// Analytics Models
+model PracticeSession {
+  id              String        @id @default(cuid())
+  userId          String        @map("user_id")
+  categoryId      String        @map("category_id")
+  sessionType     SessionType   @map("session_type")
+  status          SessionStatus @default(ACTIVE)
+  startedAt       DateTime      @default(now()) @map("started_at")
+  completedAt     DateTime?     @map("completed_at")
+  questionsCount  Int           @default(0) @map("questions_count")
+  correctAnswers  Int           @default(0) @map("correct_answers")
+  timeSpent       Int           @default(0) @map("time_spent") // in seconds
+  configuration   Json          @default("{}") // Store session configuration
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  // Relations
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category       Category        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  answerAttempts AnswerAttempt[]
+
+  // Indexes for analytics performance
+  @@index([userId, startedAt])
+  @@index([categoryId, startedAt])
+  @@index([status])
+  @@index([userId, categoryId, startedAt])
+  @@map("practice_sessions")
+}
+
+model UserAnalytics {
+  id                    String    @id @default(cuid())
+  userId                String    @unique @map("user_id")
+  totalQuestions        Int       @default(0) @map("total_questions")
+  totalCorrect          Int       @default(0) @map("total_correct")
+  totalTimeSpent        Int       @default(0) @map("total_time_spent") // in seconds
+  totalSessions         Int       @default(0) @map("total_sessions")
+  currentStreak         Int       @default(0) @map("current_streak")
+  longestStreak         Int       @default(0) @map("longest_streak")
+  lastPracticeDate      DateTime? @map("last_practice_date")
+  averageResponseTime   Float?    @map("average_response_time") // in milliseconds
+  averageAccuracy       Float?    @map("average_accuracy") // percentage
+  averageSessionLength  Float?    @map("average_session_length") // in minutes
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([lastPracticeDate])
+  @@map("user_analytics")
+}
+
+model CategoryAnalytics {
+  id                String   @id @default(cuid())
+  userId            String   @map("user_id")
+  categoryId        String   @map("category_id")
+  questionsAnswered Int      @default(0) @map("questions_answered")
+  correctAnswers    Int      @default(0) @map("correct_answers")
+  timeSpent         Int      @default(0) @map("time_spent") // in seconds
+  averageResponseTime Float? @map("average_response_time") // in milliseconds
+  accuracy          Float?   @map("accuracy") // percentage
+  lastPracticed     DateTime? @map("last_practiced")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, categoryId])
+  @@index([userId])
+  @@index([categoryId])
+  @@index([accuracy])
+  @@map("category_analytics")
 }

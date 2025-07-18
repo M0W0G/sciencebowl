@@ -34,11 +34,13 @@ interface Question {
 }
 
 interface PracticeSession {
+  sessionId: string
   questions: Question[]
   currentIndex: number
   showAnswer: boolean
   userResponses: ('correct' | 'incorrect' | null)[]
   startTime: number
+  questionStartTime: number
   config: {
     categoryId: string
     questionCount: number
@@ -74,6 +76,13 @@ function PracticeSessionContent() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [timeElapsed, setTimeElapsed] = useState(0)
+  const [submitting, setSubmitting] = useState(false)
+  const [completingSession, setCompletingSession] = useState(false)
+  const [activeSessionError, setActiveSessionError] = useState<any>(null)
+  const [abandoningSession, setAbandoningSession] = useState(false)
+  const [resumingSession, setResumingSession] = useState(false)
+  const [submissionError, setSubmissionError] = useState<string | null>(null)
+  const [submissionSuccess, setSubmissionSuccess] = useState(false)
 
   useEffect(() => {
     initializePracticeSession()
@@ -89,11 +98,77 @@ function PracticeSessionContent() {
     return () => clearInterval(interval)
   }, [session])
 
+  // Periodically update session time on server for accuracy
+  useEffect(() => {
+    if (!session) return
+
+    const timeUpdateInterval = setInterval(async () => {
+      try {
+        await fetch('/api/practice/session/update-time', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            sessionId: session.sessionId,
+            currentTimeSpent: timeElapsed
+          }),
+        })
+      } catch (error) {
+        // Silently fail - this is for accuracy, not critical
+        console.debug('Time update failed:', error)
+      }
+    }, 30000) // Update every 30 seconds
+
+    return () => clearInterval(timeUpdateInterval)
+  }, [session, timeElapsed])
+
+  // Handle page unload to update session time
+  useEffect(() => {
+    const handleBeforeUnload = async () => {
+      if (session) {
+        // Update session time before leaving
+        try {
+          await fetch('/api/practice/session/update-time', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              sessionId: session.sessionId,
+              currentTimeSpent: timeElapsed
+            }),
+          })
+        } catch (error) {
+          console.debug('Failed to update time on page unload:', error)
+        }
+      }
+    }
+
+    // Add event listener for beforeunload
+    window.addEventListener('beforeunload', handleBeforeUnload)
+    
+    // Cleanup
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload)
+    }
+  }, [session, timeElapsed])
+
   const initializePracticeSession = async () => {
     try {
       setLoading(true)
       
-      // Parse configuration from URL params
+      // Check if this is a resume request
+      const isResume = searchParams.get('resume') === 'true'
+      const existingSessionId = searchParams.get('sessionId')
+      
+      if (isResume && existingSessionId) {
+        // Resume existing session
+        await resumeExistingSession(existingSessionId)
+        return
+      }
+      
+      // Parse configuration from URL params for new session
       const config = {
         categoryId: searchParams.get('categoryId') || '',
         questionCount: parseInt(searchParams.get('questionCount') || '10'),
@@ -105,8 +180,43 @@ function PracticeSessionContent() {
         timeLimit: searchParams.get('timeLimit') ? parseInt(searchParams.get('timeLimit')!) : undefined
       }
 
+      // Start analytics session
+      const sessionResponse = await fetch('/api/practice/session/start', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          categoryId: config.categoryId,
+          sessionType: config.practiceMode.toUpperCase(),
+          configuration: {
+            questionCount: config.questionCount,
+            questionTypes: config.questionTypes,
+            difficulties: config.difficulties,
+            randomizeQuestions: config.randomOrder,
+            showExplanations: config.showExplanations,
+            timeLimit: config.timeLimit
+          }
+        }),
+      })
+
+      if (!sessionResponse.ok) {
+        const errorData = await sessionResponse.json()
+        
+        // Handle active session error differently
+        if (sessionResponse.status === 409 && errorData.error === 'Active session exists') {
+          setActiveSessionError(errorData)
+          setLoading(false)
+          return
+        }
+        
+        throw new Error(errorData.message || 'Failed to start practice session')
+      }
+
+      const { sessionId } = await sessionResponse.json()
+
       // Fetch questions from API
-      const response = await fetch('/api/practice/questions', {
+      const questionsResponse = await fetch('/api/practice/questions', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -114,19 +224,21 @@ function PracticeSessionContent() {
         body: JSON.stringify(config),
       })
 
-      if (!response.ok) {
-        const errorData = await response.json()
+      if (!questionsResponse.ok) {
+        const errorData = await questionsResponse.json()
         throw new Error(errorData.error || 'Failed to fetch practice questions')
       }
 
-      const questions = await response.json()
+      const questions = await questionsResponse.json()
       
       setSession({
+        sessionId,
         questions,
         currentIndex: 0,
         showAnswer: false,
         userResponses: new Array(questions.length).fill(null),
         startTime: Date.now(),
+        questionStartTime: Date.now(),
         config
       })
     } catch (err) {
@@ -136,21 +248,147 @@ function PracticeSessionContent() {
     }
   }
 
+  const resumeExistingSession = async (sessionId: string) => {
+    try {
+      // Get session data
+      const sessionResponse = await fetch(`/api/practice/session/resume?sessionId=${sessionId}`)
+      if (!sessionResponse.ok) {
+        const errorData = await sessionResponse.json()
+        throw new Error(errorData.message || 'Failed to resume session')
+      }
+      
+      const { sessionData } = await sessionResponse.json()
+      
+      // Fetch questions for this session
+      const config = sessionData.configuration
+      const questionsResponse = await fetch('/api/practice/questions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          categoryId: sessionData.categoryId,
+          questionCount: config.questionCount,
+          questionTypes: config.questionTypes,
+          difficulties: config.difficulties,
+          practiceMode: sessionData.sessionType.toLowerCase(),
+          randomOrder: config.randomizeQuestions,
+          showExplanations: config.showExplanations,
+          timeLimit: config.timeLimit
+        }),
+      })
+      
+      if (!questionsResponse.ok) {
+        const errorData = await questionsResponse.json()
+        throw new Error(errorData.error || 'Failed to fetch practice questions')
+      }
+      
+      const questions = await questionsResponse.json()
+      
+      // Reconstruct user responses from attempts
+      const userResponses = new Array(questions.length).fill(null)
+      sessionData.attempts.forEach((attempt: any) => {
+        const questionIndex = questions.findIndex((q: any) => q.id === attempt.questionId)
+        if (questionIndex !== -1) {
+          userResponses[questionIndex] = attempt.isCorrect ? 'correct' : 'incorrect'
+        }
+      })
+      
+      // Calculate current index (first unanswered question)
+      let currentIndex = userResponses.findIndex((response) => response === null)
+      if (currentIndex === -1) {
+        currentIndex = userResponses.length - 1 // All questions answered
+      }
+      
+      // Set up session with proper time tracking
+      const sessionStartTime = Date.now() - (sessionData.timeSpent * 1000)
+      
+      setSession({
+        sessionId: sessionData.id,
+        questions,
+        currentIndex,
+        showAnswer: false,
+        userResponses,
+        startTime: sessionStartTime,
+        questionStartTime: Date.now(),
+        config: {
+          categoryId: sessionData.categoryId,
+          questionCount: config.questionCount,
+          questionTypes: config.questionTypes,
+          difficulties: config.difficulties,
+          practiceMode: sessionData.sessionType.toLowerCase() as 'flashcard' | 'timed' | 'adaptive',
+          randomOrder: config.randomizeQuestions,
+          showExplanations: config.showExplanations,
+          timeLimit: config.timeLimit
+        }
+      })
+      
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to resume session')
+    }
+  }
+
   const handleShowAnswer = () => {
     if (!session) return
     setSession(prev => ({ ...prev!, showAnswer: true }))
   }
 
-  const handleUserResponse = (response: 'correct' | 'incorrect') => {
-    if (!session) return
+  const handleUserResponse = async (response: 'correct' | 'incorrect') => {
+    if (!session || submitting) return
+    
+    setSubmitting(true)
+    setSubmissionError(null)
+    setSubmissionSuccess(false)
     
     const newResponses = [...session.userResponses]
     newResponses[session.currentIndex] = response
+    
+    // Calculate response time
+    const responseTime = Date.now() - session.questionStartTime
+    const currentQuestion = session.questions[session.currentIndex]
+    
+    try {
+      // Record answer attempt
+      const attemptResponse = await fetch('/api/practice/session/attempt', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          sessionId: session.sessionId,
+          questionId: currentQuestion.id,
+          submittedAnswer: response === 'correct' ? 'self-reported-correct' : 'self-reported-incorrect',
+          isCorrect: response === 'correct',
+          responseTime: responseTime
+        }),
+      })
+
+      if (!attemptResponse.ok) {
+        const errorData = await attemptResponse.json()
+        setSubmissionError(errorData.message || 'Failed to record answer')
+        // Still continue with local tracking
+      } else {
+        setSubmissionSuccess(true)
+        // Clear success message after 2 seconds
+        setTimeout(() => setSubmissionSuccess(false), 2000)
+      }
+    } catch (err) {
+      console.error('Failed to record answer attempt:', err)
+      setSubmissionError('Network error - continuing with local tracking')
+      // Continue with local tracking even if API fails
+    }
     
     setSession(prev => ({
       ...prev!,
       userResponses: newResponses
     }))
+    
+    setSubmitting(false)
+    
+    // Clear error after 3 seconds
+    if (submissionError) {
+      setTimeout(() => setSubmissionError(null), 3000)
+    }
   }
 
   const handleNextQuestion = () => {
@@ -160,7 +398,8 @@ function PracticeSessionContent() {
       setSession(prev => ({
         ...prev!,
         currentIndex: prev!.currentIndex + 1,
-        showAnswer: false
+        showAnswer: false,
+        questionStartTime: Date.now() // Reset question start time
       }))
     } else {
       // Session complete
@@ -175,19 +414,128 @@ function PracticeSessionContent() {
       setSession(prev => ({
         ...prev!,
         currentIndex: prev!.currentIndex - 1,
-        showAnswer: false
+        showAnswer: false,
+        questionStartTime: Date.now() // Reset question start time
       }))
     }
   }
 
-  const handleSessionComplete = () => {
-    // Calculate final statistics
-    const correctCount = session!.userResponses.filter(r => r === 'correct').length
-    const totalAnswered = session!.userResponses.filter(r => r !== null).length
-    const accuracy = totalAnswered > 0 ? (correctCount / totalAnswered) * 100 : 0
+  const handleSessionComplete = async () => {
+    if (!session || completingSession) return
     
-    // Navigate to results page
-    router.push(`/practice/results?accuracy=${accuracy.toFixed(1)}&correct=${correctCount}&total=${totalAnswered}&timeElapsed=${timeElapsed}`)
+    setCompletingSession(true)
+    setSubmissionError(null)
+    
+    try {
+      // Calculate final statistics with proper time tracking
+      const correctCount = session.userResponses.filter(r => r === 'correct').length
+      const totalAnswered = session.userResponses.filter(r => r !== null).length
+      const accuracy = totalAnswered > 0 ? (correctCount / totalAnswered) * 100 : 0
+      
+      // Use timeElapsed state instead of recalculating for accuracy
+      const finalTimeSpent = Math.floor(timeElapsed / 1000) // in seconds
+      
+      // Complete the session in analytics
+      const response = await fetch('/api/practice/session/complete', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          sessionId: session.sessionId,
+          finalTimeSpent: finalTimeSpent
+        }),
+      })
+      
+      if (response.ok) {
+        const sessionData = await response.json()
+        // Navigate to results page with analytics data
+        router.push(`/practice/results?sessionId=${session.sessionId}&accuracy=${accuracy.toFixed(1)}&correct=${correctCount}&total=${totalAnswered}&timeElapsed=${finalTimeSpent}`)
+      } else {
+        const errorData = await response.json()
+        
+        // If session was already completed, still navigate to results
+        if (response.status === 409 && errorData.sessionSummary) {
+          router.push(`/practice/results?sessionId=${session.sessionId}&accuracy=${accuracy.toFixed(1)}&correct=${correctCount}&total=${totalAnswered}&timeElapsed=${finalTimeSpent}`)
+        } else {
+          setSubmissionError(errorData.message || 'Failed to complete session')
+          // Still navigate after showing error
+          setTimeout(() => {
+            router.push(`/practice/results?sessionId=${session.sessionId}&accuracy=${accuracy.toFixed(1)}&correct=${correctCount}&total=${totalAnswered}&timeElapsed=${finalTimeSpent}`)
+          }, 2000)
+        }
+      }
+    } catch (err) {
+      console.error('Failed to complete session:', err)
+      setSubmissionError('Network error - session data may not be saved')
+      
+      // Calculate stats for fallback
+      const correctCount = session.userResponses.filter(r => r === 'correct').length
+      const totalAnswered = session.userResponses.filter(r => r !== null).length
+      const accuracy = totalAnswered > 0 ? (correctCount / totalAnswered) * 100 : 0
+      const finalTimeSpent = Math.floor(timeElapsed / 1000)
+      
+      // Navigate to results page with local data as fallback after delay
+      setTimeout(() => {
+        router.push(`/practice/results?accuracy=${accuracy.toFixed(1)}&correct=${correctCount}&total=${totalAnswered}&timeElapsed=${finalTimeSpent}`)
+      }, 2000)
+    } finally {
+      setCompletingSession(false)
+    }
+  }
+
+  const handleAbandonActiveSession = async () => {
+    if (!activeSessionError || abandoningSession) return
+    
+    setAbandoningSession(true)
+    
+    try {
+      const response = await fetch('/api/practice/session/abandon', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          sessionId: activeSessionError.activeSessionId
+        }),
+      })
+      
+      if (response.ok) {
+        // Clear the error and try to initialize again
+        setActiveSessionError(null)
+        setError(null)
+        initializePracticeSession()
+      } else {
+        const errorData = await response.json()
+        setError(`Failed to abandon session: ${errorData.message}`)
+      }
+    } catch (err) {
+      console.error('Failed to abandon session:', err)
+      setError('Failed to abandon active session. Please try again.')
+    } finally {
+      setAbandoningSession(false)
+    }
+  }
+
+  const handleResumeActiveSession = async () => {
+    if (!activeSessionError || resumingSession) return
+    
+    setResumingSession(true)
+    
+    try {
+      // Clear the error and resume the session directly
+      setActiveSessionError(null)
+      setError(null)
+      
+      // Resume the existing session
+      await resumeExistingSession(activeSessionError.activeSessionId)
+      
+    } catch (err) {
+      console.error('Failed to resume session:', err)
+      setError('Failed to resume active session. Please try again.')
+    } finally {
+      setResumingSession(false)
+    }
   }
 
   const formatTime = (ms: number) => {
@@ -203,6 +551,87 @@ function PracticeSessionContent() {
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
           <p className="text-gray-600">Loading your practice session...</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (activeSessionError) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-gray-50 flex items-center justify-center">
+        <div className="max-w-md mx-auto text-center p-6">
+          <div className="bg-orange-100 border border-orange-200 rounded-lg p-6 mb-6">
+            <div className="flex items-center justify-center w-12 h-12 bg-orange-200 rounded-full mx-auto mb-4">
+              <Clock className="w-6 h-6 text-orange-600" />
+            </div>
+            <h2 className="text-xl font-semibold text-gray-900 mb-2">Active Session Found</h2>
+            <p className="text-gray-600 mb-4">{activeSessionError.message}</p>
+            
+            {activeSessionError.sessionDetails && (
+              <div className="bg-white rounded-lg p-4 mb-4 text-sm">
+                <div className="flex justify-between mb-2">
+                  <span className="text-gray-500">Category:</span>
+                  <span className="font-medium">{activeSessionError.sessionDetails.categoryName}</span>
+                </div>
+                <div className="flex justify-between mb-2">
+                  <span className="text-gray-500">Questions Answered:</span>
+                  <span className="font-medium">{activeSessionError.sessionDetails.questionsAnswered}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Started:</span>
+                  <span className="font-medium">
+                    {new Date(activeSessionError.sessionDetails.startedAt).toLocaleTimeString()}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+          
+          <div className="space-y-3">
+            <Button 
+              onClick={handleResumeActiveSession}
+              disabled={resumingSession}
+              className="w-full"
+              variant="default"
+            >
+              {resumingSession ? (
+                <>
+                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                  Resuming Session...
+                </>
+              ) : (
+                'Resume Active Session'
+              )}
+            </Button>
+            
+            <Button 
+              onClick={handleAbandonActiveSession}
+              disabled={abandoningSession}
+              className="w-full"
+              variant="destructive"
+            >
+              {abandoningSession ? (
+                <>
+                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                  Abandoning Session...
+                </>
+              ) : (
+                'Abandon Session & Start New'
+              )}
+            </Button>
+            
+            <Button 
+              onClick={() => router.push('/practice')}
+              variant="outline"
+              className="w-full"
+            >
+              Return to Practice Selection
+            </Button>
+          </div>
+          
+          <p className="text-xs text-gray-500 mt-4">
+            Abandoning a session will not save any progress from that session.
+          </p>
         </div>
       </div>
     )
@@ -318,23 +747,55 @@ function PracticeSessionContent() {
 
                 {/* User Response Buttons */}
                 {session.showAnswer && (
-                  <div className="flex gap-4 justify-center">
-                    <Button
-                      variant={session.userResponses[session.currentIndex] === 'correct' ? 'default' : 'outline'}
-                      onClick={() => handleUserResponse('correct')}
-                      className="flex items-center gap-2"
-                    >
-                      <CheckCircle className="w-5 h-5" />
-                      I got it right
-                    </Button>
-                    <Button
-                      variant={session.userResponses[session.currentIndex] === 'incorrect' ? 'destructive' : 'outline'}
-                      onClick={() => handleUserResponse('incorrect')}
-                      className="flex items-center gap-2"
-                    >
-                      <XCircle className="w-5 h-5" />
-                      I got it wrong
-                    </Button>
+                  <div className="space-y-3">
+                    <div className="flex gap-4 justify-center">
+                      <Button
+                        variant={session.userResponses[session.currentIndex] === 'correct' ? 'default' : 'outline'}
+                        onClick={() => handleUserResponse('correct')}
+                        disabled={submitting || session.userResponses[session.currentIndex] !== null}
+                        className="flex items-center gap-2"
+                      >
+                        {submitting ? (
+                          <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                        ) : (
+                          <CheckCircle className="w-5 h-5" />
+                        )}
+                        I got it right
+                      </Button>
+                      <Button
+                        variant={session.userResponses[session.currentIndex] === 'incorrect' ? 'destructive' : 'outline'}
+                        onClick={() => handleUserResponse('incorrect')}
+                        disabled={submitting || session.userResponses[session.currentIndex] !== null}
+                        className="flex items-center gap-2"
+                      >
+                        {submitting ? (
+                          <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-current"></div>
+                        ) : (
+                          <XCircle className="w-5 h-5" />
+                        )}
+                        I got it wrong
+                      </Button>
+                    </div>
+                    
+                    {/* Submission Feedback Messages */}
+                    {submissionError && (
+                      <div className="bg-orange-100 border border-orange-200 rounded-lg p-3 text-sm text-orange-800 text-center">
+                        {submissionError}
+                      </div>
+                    )}
+                    
+                    {submissionSuccess && (
+                      <div className="bg-green-100 border border-green-200 rounded-lg p-3 text-sm text-green-800 text-center">
+                        Response recorded successfully!
+                      </div>
+                    )}
+                  </div>
+                )}
+                
+                {/* Session Completion Error */}
+                {completingSession && submissionError && (
+                  <div className="bg-orange-100 border border-orange-200 rounded-lg p-3 text-sm text-orange-800 text-center">
+                    {submissionError}
                   </div>
                 )}
 
@@ -344,16 +805,24 @@ function PracticeSessionContent() {
                     <Button
                       variant="outline"
                       onClick={handlePreviousQuestion}
-                      disabled={session.currentIndex === 0}
+                      disabled={session.currentIndex === 0 || submitting || completingSession}
                     >
                       Previous
                     </Button>
                     
                     <Button
                       onClick={handleNextQuestion}
+                      disabled={submitting || completingSession}
                       className="flex items-center gap-2"
                     >
-                      {session.currentIndex === session.questions.length - 1 ? 'Finish' : 'Next'}
+                      {completingSession ? (
+                        <>
+                          <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                          Saving...
+                        </>
+                      ) : (
+                        session.currentIndex === session.questions.length - 1 ? 'Finish' : 'Next'
+                      )}
                     </Button>
                   </div>
                 )}

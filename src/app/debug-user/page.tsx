@@ -2,9 +2,44 @@
 
 import { useUser } from '@auth0/nextjs-auth0/client'
 import { Button } from '@/components/ui/button'
+import { useState } from 'react'
+import { Trash2, AlertTriangle, CheckCircle, Loader2 } from 'lucide-react'
 
 export default function DebugUserPage() {
   const { user, isLoading, error } = useUser()
+  const [clearingStats, setClearingStats] = useState(false)
+  const [clearStatsResult, setClearStatsResult] = useState<{ success: boolean; message: string } | null>(null)
+  const [showConfirmation, setShowConfirmation] = useState(false)
+
+  const handleClearAllStats = async () => {
+    if (!user) return
+    
+    setClearingStats(true)
+    setClearStatsResult(null)
+    
+    try {
+      const response = await fetch('/api/user/clear-stats', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+      })
+      
+      const data = await response.json()
+      
+      if (response.ok) {
+        setClearStatsResult({ success: true, message: data.message || 'All stats cleared successfully' })
+      } else {
+        setClearStatsResult({ success: false, message: data.message || 'Failed to clear stats' })
+      }
+    } catch (error) {
+      setClearStatsResult({ success: false, message: 'Network error occurred' })
+    } finally {
+      setClearingStats(false)
+      setShowConfirmation(false)
+      
+      // Clear result after 5 seconds
+      setTimeout(() => setClearStatsResult(null), 5000)
+    }
+  }
 
   return (
     <div className="min-h-screen bg-gray-50 py-8">
@@ -113,6 +148,92 @@ export default function DebugUserPage() {
               >
                 Test User Sync
               </Button>
+            </div>
+          )}
+
+          {/* Clear All Stats */}
+          {user && (
+            <div className="bg-white rounded-lg shadow p-6">
+              <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+                <Trash2 className="w-5 h-5 text-red-500" />
+                Clear All Analytics Data
+              </h2>
+              
+              <div className="space-y-4">
+                <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                  <div className="flex items-center gap-2 mb-2">
+                    <AlertTriangle className="w-5 h-5 text-yellow-600" />
+                    <span className="font-medium text-yellow-800">Warning</span>
+                  </div>
+                  <p className="text-sm text-yellow-700">
+                    This will permanently delete all practice session data, analytics, and statistics for your account. This action cannot be undone.
+                  </p>
+                  <ul className="text-sm text-yellow-700 mt-2 ml-4 list-disc">
+                    <li>All practice sessions</li>
+                    <li>Answer attempts and response times</li>
+                    <li>User analytics (streaks, accuracy, etc.)</li>
+                    <li>Category performance data</li>
+                    <li>All dashboard statistics</li>
+                  </ul>
+                </div>
+
+                {clearStatsResult && (
+                  <div className={`rounded-lg p-4 flex items-center gap-2 ${
+                    clearStatsResult.success 
+                      ? 'bg-green-50 border border-green-200 text-green-800' 
+                      : 'bg-red-50 border border-red-200 text-red-800'
+                  }`}>
+                    {clearStatsResult.success ? (
+                      <CheckCircle className="w-5 h-5" />
+                    ) : (
+                      <AlertTriangle className="w-5 h-5" />
+                    )}
+                    <span className="font-medium">{clearStatsResult.message}</span>
+                  </div>
+                )}
+
+                <div className="flex gap-3">
+                  {!showConfirmation ? (
+                    <Button 
+                      variant="destructive"
+                      onClick={() => setShowConfirmation(true)}
+                      disabled={clearingStats}
+                      className="flex items-center gap-2"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                      Clear All Stats
+                    </Button>
+                  ) : (
+                    <>
+                      <Button 
+                        variant="destructive"
+                        onClick={handleClearAllStats}
+                        disabled={clearingStats}
+                        className="flex items-center gap-2"
+                      >
+                        {clearingStats ? (
+                          <>
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                            Clearing...
+                          </>
+                        ) : (
+                          <>
+                            <Trash2 className="w-4 h-4" />
+                            Confirm Delete All
+                          </>
+                        )}
+                      </Button>
+                      <Button 
+                        variant="outline"
+                        onClick={() => setShowConfirmation(false)}
+                        disabled={clearingStats}
+                      >
+                        Cancel
+                      </Button>
+                    </>
+                  )}
+                </div>
+              </div>
             </div>
           )}
         </div>
