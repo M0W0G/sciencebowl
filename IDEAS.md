@@ -1,0 +1,1 @@
+We have like 100k questions which will be hard to sort through to pick ones you might want. But what if we could talk to an agent that based on our needs picked x amount of questions and put them into a grouping for the user.

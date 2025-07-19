@@ -270,26 +270,101 @@ export async function DELETE(
       )
     }
 
+    // Get query parameters for deletion options
+    const { searchParams } = new URL(request.url)
+    const action = searchParams.get('action') // 'delete', 'archive', 'force'
+    const forceDelete = searchParams.get('force') === 'true'
+
     // Check if assignment has submissions
     const submissionCount = await prisma.assignmentSubmission.count({
       where: { assignmentId }
     })
 
-    if (submissionCount > 0) {
+    // If has submissions and no force flag, offer alternatives
+    if (submissionCount > 0 && !forceDelete) {
       return NextResponse.json(
-        { error: 'Cannot delete', message: 'Cannot delete assignment with existing submissions' },
+        { 
+          error: 'Cannot delete', 
+          message: 'Cannot delete assignment with existing submissions',
+          submissionCount,
+          alternatives: {
+            archive: 'Archive assignment (recommended)',
+            forceDelete: 'Force delete (will remove all submission data permanently)'
+          }
+        },
         { status: 400 }
       )
     }
 
-    // Delete assignment (cascade deletes will handle related records)
+    if (action === 'archive' || (submissionCount > 0 && !forceDelete)) {
+      // Archive assignment instead of deleting
+      const archivedAssignment = await prisma.assignment.update({
+        where: { id: assignmentId },
+        data: { 
+          status: 'ARCHIVED',
+          updatedAt: new Date()
+        }
+      })
+
+      return NextResponse.json({
+        success: true,
+        message: 'Assignment archived successfully',
+        action: 'archived',
+        assignment: archivedAssignment
+      })
+    }
+
+    // Force delete or no submissions - proceed with deletion
+    if (forceDelete && submissionCount > 0) {
+      // Delete in transaction to handle cascade properly
+      await prisma.$transaction(async (tx) => {
+        // Delete assignment answers first
+        await tx.assignmentAnswer.deleteMany({
+          where: {
+            submission: {
+              assignmentId
+            }
+          }
+        })
+
+        // Delete assignment submissions
+        await tx.assignmentSubmission.deleteMany({
+          where: { assignmentId }
+        })
+
+        // Delete assignment questions
+        await tx.assignmentQuestion.deleteMany({
+          where: { assignmentId }
+        })
+
+        // Delete assignment members
+        await tx.assignmentMember.deleteMany({
+          where: { assignmentId }
+        })
+
+        // Finally delete the assignment
+        await tx.assignment.delete({
+          where: { id: assignmentId }
+        })
+      })
+
+      return NextResponse.json({
+        success: true,
+        message: 'Assignment and all submission data deleted permanently',
+        action: 'force_deleted',
+        submissionsDeleted: submissionCount
+      })
+    }
+
+    // Regular delete (no submissions)
     await prisma.assignment.delete({
       where: { id: assignmentId }
     })
 
     return NextResponse.json({
       success: true,
-      message: 'Assignment deleted successfully'
+      message: 'Assignment deleted successfully',
+      action: 'deleted'
     })
 
   } catch (error) {

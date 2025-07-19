@@ -153,7 +153,7 @@ export default function PracticePage() {
                       <Button 
                         variant="outline" 
                         className="w-full"
-                        onClick={() => router.push(`/practice/configure?categoryId=${selectedTopic.id}&mode=adaptive`)}
+                        onClick={() => router.push(`/practice/adaptive`)}
                       >
                         Start Adaptive
                       </Button>
@@ -174,7 +174,7 @@ export default function PracticePage() {
                   we have questions across all Science Bowl categories.
                 </p>
                 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-md mx-auto">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-md mx-auto mb-6">
                   <div className="text-center">
                     <div className="text-2xl font-bold text-blue-600">
                       {stats?.totalQuestions || 0}
@@ -187,6 +187,21 @@ export default function PracticePage() {
                     </div>
                     <div className="text-sm text-gray-600">Major Categories</div>
                   </div>
+                </div>
+
+                <div className="border-t border-gray-200 pt-6">
+                  <h3 className="text-lg font-semibold text-gray-900 mb-4">
+                    Or try AI-Powered Adaptive Practice
+                  </h3>
+                  <p className="text-gray-600 mb-4">
+                    Let our advanced IRT algorithms automatically select the best questions for your skill level across all categories.
+                  </p>
+                  <Button 
+                    onClick={() => router.push('/practice/adaptive')}
+                    className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700"
+                  >
+                    Start Adaptive Practice
+                  </Button>
                 </div>
               </div>
             )}

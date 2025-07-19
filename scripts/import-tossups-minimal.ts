@@ -45,8 +45,21 @@ function sanitizeHtml(html: string): string {
     .trim();
 }
 
-function extractNumberValue(value: number | { $numberInt: number }): number {
-  return typeof value === 'object' ? value.$numberInt : value;
+function extractNumberValue(value: number | string | { $numberInt: number } | undefined): number | null {
+  if (value === undefined || value === null) {
+    return null;
+  }
+  if (typeof value === 'number') {
+    return value;
+  }
+  if (typeof value === 'string') {
+    const parsed = parseInt(value, 10);
+    return isNaN(parsed) ? null : parsed;
+  }
+  if (typeof value === 'object' && '$numberInt' in value) {
+    return value.$numberInt;
+  }
+  return null;
 }
 
 async function importMinimalTossups() {
@@ -75,15 +88,23 @@ async function importMinimalTossups() {
 
     console.log(`Found ${tossupData.length} tossup questions for testing`);
 
-    // Create a simple category first
-    console.log('Creating test category...');
-    const category = await prisma.category.create({
-      data: {
-        name: 'Test Category',
-        description: 'Category for testing imports',
-        topicPath: 'test-category'
+    // Create or find a simple category first
+    console.log('Finding or creating test category...');
+    let category = await prisma.category.findFirst({
+      where: {
+        name: 'Test Category'
       }
     });
+    
+    if (!category) {
+      category = await prisma.category.create({
+        data: {
+          name: 'Test Category',
+          description: 'Category for testing imports',
+          topicPath: 'test-category'
+        }
+      });
+    }
 
     let processed = 0;
     let errors = 0;

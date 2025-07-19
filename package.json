@@ -22,7 +22,8 @@
     "questions:import-tossups-simple": "tsx scripts/import-tossups-simple.ts",
     "questions:import-bonuses": "tsx scripts/import-bonuses.ts",
     "questions:import-all": "tsx scripts/import-all-questions.ts",
-    "db:reset-and-seed": "tsx scripts/reset-and-seed.ts"
+    "db:reset-and-seed": "tsx scripts/reset-and-seed.ts",
+    "irt:initialize": "tsx scripts/initialize-irt-parameters.ts"
   },
   "repository": {
     "type": "git",

@@ -104,6 +104,12 @@ model User {
   userAnalytics       UserAnalytics?
   categoryAnalytics   CategoryAnalytics[]
   
+  // Adaptive Practice Relations
+  adaptiveUserState   AdaptiveUserState?
+  adaptiveSessions    AdaptiveSession[]
+  leaderboards        Leaderboard[]
+  pointsTransactions  PointsTransaction[]
+  
   // Teams Relations
   createdTeams        Team[]                @relation("CreatedTeams")
   teamMemberships     TeamMember[]          @relation("TeamMemberships")
@@ -132,6 +138,8 @@ model Category {
   progressMetrics   ProgressMetric[]
   practiceSessions  PracticeSession[]
   categoryAnalytics CategoryAnalytics[]
+  leaderboards      Leaderboard[]
+  pointsTransactions PointsTransaction[]
 
   // Indexes for efficient category queries
   @@index([name])
@@ -166,6 +174,11 @@ model Question {
   bonusQuestionParts BonusQuestionPart[] // For bonus question parts
   assignmentQuestions AssignmentQuestion[] @relation("AssignmentQuestions") // Assignment usage
   assignmentAnswers AssignmentAnswer[] @relation("AssignmentAnswers") // Student answers in assignments
+  
+  // Adaptive Practice Relations
+  questionDifficulty QuestionDifficulty?
+  adaptiveResponses  AdaptiveResponse[]
+  pointsTransactions PointsTransaction[]
 
   // Indexes for efficient querying
   @@index([categoryId])
@@ -568,4 +581,143 @@ model CategoryAnalytics {
   @@index([categoryId])
   @@index([accuracy])
   @@map("category_analytics")
+}
+
+// Adaptive Practice Extensions for Phase 1
+// These models support the Python/FastAPI service for IRT algorithms
+
+model AdaptiveUserState {
+  id                String   @id @default(cuid())
+  userId            String   @unique @map("user_id")
+  categoryAbilities Json     @default("{}") // { categoryId: { theta: number, confidence: number, lastUpdated: Date, questionCount: number } }
+  globalAbility     Float?   @map("global_ability") // Overall ability estimate (-3 to +3 scale)
+  lastCalibrated    DateTime @default(now()) @map("last_calibrated")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([lastCalibrated])
+  @@map("adaptive_user_states")
+}
+
+model QuestionDifficulty {
+  id                  String   @id @default(cuid())
+  questionId          String   @unique @map("question_id")
+  irtDifficulty       Float    @map("irt_difficulty") // b parameter (-3 to +3 scale)
+  discriminationIndex Float    @map("discrimination_index") // a parameter (0.5 to 2.0)
+  guessingParameter   Float    @default(0.25) @map("guessing_parameter") // c parameter (0 to 1)
+  empiricalDifficulty Float?   @map("empirical_difficulty") // Calculated from user responses
+  responseCount       Int      @default(0) @map("response_count")
+  lastCalibrated      DateTime @default(now()) @map("last_calibrated")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([questionId])
+  @@index([irtDifficulty])
+  @@index([lastCalibrated])
+  @@map("question_difficulties")
+}
+
+model AdaptiveSession {
+  id                String        @id @default(cuid())
+  userId            String        @map("user_id")
+  sessionType       SessionType   @default(ADAPTIVE) @map("session_type")
+  targetCategories  String[]      @map("target_categories") // Array of category IDs
+  learningObjectives Json         @default("{}") @map("learning_objectives") // Configuration for learning goals
+  algorithmConfig   Json          @default("{}") @map("algorithm_config") // IRT algorithm parameters
+  questionsServed   Int           @default(0) @map("questions_served")
+  sessionState      Json          @default("{}") @map("session_state") // Current session context
+  startedAt         DateTime      @default(now()) @map("started_at")
+  lastActivity      DateTime      @default(now()) @map("last_activity")
+  endedAt           DateTime?     @map("ended_at")
+  status            SessionStatus @default(ACTIVE)
+
+  // Relations  
+  user             User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  adaptiveResponses AdaptiveResponse[]
+  pointsTransactions PointsTransaction[]
+
+  @@index([userId, startedAt])
+  @@index([status])
+  @@index([lastActivity])
+  @@map("adaptive_sessions")
+}
+
+model AdaptiveResponse {
+  id                  String   @id @default(cuid())
+  sessionId           String   @map("session_id")
+  questionId          String   @map("question_id")
+  userAbilityBefore   Float    @map("user_ability_before") // User's theta before this question
+  questionDifficulty  Float    @map("question_difficulty") // Question's b parameter
+  responseTimeMs      Int      @map("response_time_ms")
+  isCorrect           Boolean  @map("is_correct")
+  userAbilityAfter    Float    @map("user_ability_after") // Updated theta after response
+  confidenceBefore    Float    @map("confidence_before") // Standard error before
+  confidenceAfter     Float    @map("confidence_after") // Standard error after
+  selectionAlgorithm  String   @map("selection_algorithm") // Which algorithm selected this question
+  respondedAt         DateTime @default(now()) @map("responded_at")
+
+  // Relations
+  session  AdaptiveSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  question Question        @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@index([questionId])
+  @@index([respondedAt])
+  @@index([userAbilityBefore])
+  @@index([isCorrect])
+  @@map("adaptive_responses")
+}
+
+model Leaderboard {
+  id          String   @id @default(cuid())
+  userId      String   @map("user_id")
+  categoryId  String?  @map("category_id") // null for global leaderboard
+  period      String   // 'daily', 'weekly', 'monthly', 'all_time'
+  points      Int      @default(0)
+  rank        Int?     // Calculated rank for this period
+  questionsAnswered Int @default(0) @map("questions_answered")
+  accuracy    Float?   // Accuracy percentage for this period
+  lastUpdated DateTime @default(now()) @map("last_updated")
+  periodStart DateTime @map("period_start")
+  periodEnd   DateTime @map("period_end")
+
+  // Relations
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category Category? @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, categoryId, period, periodStart])
+  @@index([categoryId, period, points])
+  @@index([period, rank])
+  @@index([lastUpdated])
+  @@map("leaderboards")
+}
+
+model PointsTransaction {
+  id          String   @id @default(cuid())
+  userId      String   @map("user_id")
+  points      Int      // Can be negative for penalties
+  reason      String   // 'correct_answer', 'streak_bonus', 'daily_goal', etc.
+  categoryId  String?  @map("category_id") // Associated category if applicable
+  questionId  String?  @map("question_id") // Associated question if applicable
+  sessionId   String?  @map("session_id") // Associated session if applicable
+  metadata    Json     @default("{}") // Additional context
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  // Relations
+  user     User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category Category?           @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  question Question?           @relation(fields: [questionId], references: [id], onDelete: SetNull)
+  session  AdaptiveSession?    @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([reason])
+  @@index([categoryId])
+  @@map("points_transactions")
 }

@@ -165,16 +165,23 @@ function PracticeConfigContent() {
     }
   }, [config.categoryId, config.questionTypes, config.difficulties])
 
-  // Validate question count when it changes
+  // Update question count when available count changes
   useEffect(() => {
-    if (availableCount !== null) {
+    if (availableCount !== null && availableCount > 0) {
+      // If current question count is greater than available, adjust it
       if (config.questionCount > availableCount) {
+        setConfig(prev => ({ ...prev, questionCount: availableCount }))
         setValidationError(`Only ${availableCount} questions available with current filters`)
       } else {
         setValidationError(null)
       }
+      
+      // If question count is still at default (10) and we have more available, update to max
+      if (config.questionCount === 10 && availableCount > 10) {
+        setConfig(prev => ({ ...prev, questionCount: Math.min(availableCount, 25) })) // Cap at 25 for reasonable practice
+      }
     }
-  }, [config.questionCount, availableCount])
+  }, [availableCount])
 
   const handleQuestionTypeChange = (type: string, checked: boolean) => {
     setConfig(prev => ({
@@ -312,10 +319,23 @@ function PracticeConfigContent() {
                     min="1"
                     max={availableCount || 100}
                     value={config.questionCount}
-                    onChange={(e) => setConfig(prev => ({ 
-                      ...prev, 
-                      questionCount: parseInt(e.target.value) || 10 
-                    }))}
+                    onChange={(e) => {
+                      const value = e.target.value
+                      if (value === '') {
+                        setConfig(prev => ({ ...prev, questionCount: 0 }))
+                      } else {
+                        const num = parseInt(value, 10)
+                        if (!isNaN(num)) {
+                          setConfig(prev => ({ ...prev, questionCount: num }))
+                        }
+                      }
+                    }}
+                    onBlur={(e) => {
+                      const num = parseInt(e.target.value, 10) || 1
+                      const maxValue = availableCount || 100
+                      const clampedValue = Math.max(1, Math.min(num, maxValue))
+                      setConfig(prev => ({ ...prev, questionCount: clampedValue }))
+                    }}
                     className={`mt-2 ${validationError ? 'border-red-500' : ''}`}
                   />
                   <div className="mt-2 flex items-center justify-between text-sm">
@@ -484,10 +504,22 @@ function PracticeConfigContent() {
                       min="5"
                       max="120"
                       value={config.timeLimit || 30}
-                      onChange={(e) => setConfig(prev => ({ 
-                        ...prev, 
-                        timeLimit: parseInt(e.target.value) || 30 
-                      }))}
+                      onChange={(e) => {
+                        const value = e.target.value
+                        if (value === '') {
+                          setConfig(prev => ({ ...prev, timeLimit: 0 }))
+                        } else {
+                          const num = parseInt(value, 10)
+                          if (!isNaN(num)) {
+                            setConfig(prev => ({ ...prev, timeLimit: num }))
+                          }
+                        }
+                      }}
+                      onBlur={(e) => {
+                        const num = parseInt(e.target.value, 10) || 30
+                        const clampedValue = Math.max(5, Math.min(num, 120))
+                        setConfig(prev => ({ ...prev, timeLimit: clampedValue }))
+                      }}
                       className="mt-2 w-32"
                     />
                   </div>

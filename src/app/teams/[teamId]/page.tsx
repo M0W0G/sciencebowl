@@ -28,7 +28,8 @@ import {
   Plus,
   X,
   Edit,
-  Trash2
+  Trash2,
+  BarChart3
 } from 'lucide-react'
 
 interface TeamDetails {
@@ -142,6 +143,13 @@ export default function TeamDetailsPage({ params }: { params: Promise<{ teamId: 
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [assignmentToDelete, setAssignmentToDelete] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [deleteOptions, setDeleteOptions] = useState<{
+    submissionCount: number
+    alternatives: {
+      archive: string
+      forceDelete: string
+    }
+  } | null>(null)
 
   useEffect(() => {
     fetchTeamDetails()
@@ -308,24 +316,49 @@ export default function TeamDetailsPage({ params }: { params: Promise<{ teamId: 
     }
   }
 
-  const deleteAssignment = async (assignmentId: string) => {
+  const deleteAssignment = async (assignmentId: string, action?: 'archive' | 'force') => {
     setDeleting(true)
     try {
-      const response = await fetch(`/api/assignments/${assignmentId}`, {
+      let url = `/api/assignments/${assignmentId}`
+      if (action === 'archive') {
+        url += '?action=archive'
+      } else if (action === 'force') {
+        url += '?force=true'
+      }
+
+      const response = await fetch(url, {
         method: 'DELETE'
       })
-
+      
+      const data = await response.json()
+      
       if (response.ok) {
-        // Remove assignment from local state
-        setTeam(prev => prev ? {
-          ...prev,
-          assignments: prev.assignments.filter(a => a.id !== assignmentId)
-        } : null)
+        if (data.action === 'archived') {
+          // Update assignment status in local state
+          setTeam(prev => prev ? {
+            ...prev,
+            assignments: prev.assignments.map(a => 
+              a.id === assignmentId ? { ...a, status: 'ARCHIVED' } : a
+            )
+          } : null)
+        } else {
+          // Remove assignment from local state
+          setTeam(prev => prev ? {
+            ...prev,
+            assignments: prev.assignments.filter(a => a.id !== assignmentId)
+          } : null)
+        }
         setShowDeleteDialog(false)
         setAssignmentToDelete(null)
+        setDeleteOptions(null)
+      } else if (response.status === 400 && data.alternatives) {
+        // Assignment has submissions, show options
+        setDeleteOptions({
+          submissionCount: data.submissionCount,
+          alternatives: data.alternatives
+        })
       } else {
-        const error = await response.json()
-        alert(error.message || 'Failed to delete assignment')
+        alert(data.message || 'Failed to delete assignment')
       }
     } catch (error) {
       console.error('Error deleting assignment:', error)
@@ -396,6 +429,14 @@ export default function TeamDetailsPage({ params }: { params: Promise<{ teamId: 
           
           {isTeacher && (
             <div className="flex gap-3">
+              <Button
+                onClick={() => router.push(`/teams/${resolvedParams.teamId}/analytics`)}
+                variant="outline"
+                className="flex items-center gap-2"
+              >
+                <BarChart3 className="w-4 h-4" />
+                Analytics
+              </Button>
               <Button
                 onClick={() => setShowInviteDialog(true)}
                 variant="outline"
@@ -601,8 +642,7 @@ export default function TeamDetailsPage({ params }: { params: Promise<{ teamId: 
                                 variant="outline" 
                                 size="sm"
                                 onClick={() => {
-                                  // TODO: Navigate to assignment edit page
-                                  alert('Assignment editing coming soon!')
+                                  alert('Assignment editing will be available in the next release!')
                                 }}
                               >
                                 <Edit className="w-3 h-3 mr-1" />
@@ -857,10 +897,31 @@ export default function TeamDetailsPage({ params }: { params: Promise<{ teamId: 
                     min="1"
                     max="100"
                     value={assignmentForm.settings.questionCount}
-                    onChange={(e) => setAssignmentForm(prev => ({
-                      ...prev,
-                      settings: { ...prev.settings, questionCount: parseInt(e.target.value) || 10 }
-                    }))}
+                    onChange={(e) => {
+                      const value = e.target.value
+                      if (value === '') {
+                        setAssignmentForm(prev => ({
+                          ...prev,
+                          settings: { ...prev.settings, questionCount: 0 }
+                        }))
+                      } else {
+                        const num = parseInt(value, 10)
+                        if (!isNaN(num)) {
+                          setAssignmentForm(prev => ({
+                            ...prev,
+                            settings: { ...prev.settings, questionCount: num }
+                          }))
+                        }
+                      }
+                    }}
+                    onBlur={(e) => {
+                      const num = parseInt(e.target.value, 10) || 10
+                      const clampedValue = Math.max(1, Math.min(num, 100))
+                      setAssignmentForm(prev => ({
+                        ...prev,
+                        settings: { ...prev.settings, questionCount: clampedValue }
+                      }))
+                    }}
                   />
                 </div>
 
@@ -872,10 +933,31 @@ export default function TeamDetailsPage({ params }: { params: Promise<{ teamId: 
                         min="1"
                         max="120"
                         value={Math.round(assignmentForm.settings.timeLimit / 60)}
-                        onChange={(e) => setAssignmentForm(prev => ({
-                          ...prev,
-                          settings: { ...prev.settings, timeLimit: (parseInt(e.target.value) || 30) * 60 }
-                        }))}
+                        onChange={(e) => {
+                          const value = e.target.value
+                          if (value === '') {
+                            setAssignmentForm(prev => ({
+                              ...prev,
+                              settings: { ...prev.settings, timeLimit: 0 }
+                            }))
+                          } else {
+                            const num = parseInt(value, 10)
+                            if (!isNaN(num)) {
+                              setAssignmentForm(prev => ({
+                                ...prev,
+                                settings: { ...prev.settings, timeLimit: num * 60 }
+                              }))
+                            }
+                          }
+                        }}
+                        onBlur={(e) => {
+                          const num = parseInt(e.target.value, 10) || 30
+                          const clampedValue = Math.max(1, Math.min(num, 120))
+                          setAssignmentForm(prev => ({
+                            ...prev,
+                            settings: { ...prev.settings, timeLimit: clampedValue * 60 }
+                          }))
+                        }}
                       />
                       <p className="text-sm text-gray-500 mt-1">Leave blank for no time limit</p>
                     </div>
@@ -1065,48 +1147,111 @@ export default function TeamDetailsPage({ params }: { params: Promise<{ teamId: 
         </Dialog>
 
         {/* Delete Assignment Confirmation Dialog */}
-        <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <Dialog open={showDeleteDialog} onOpenChange={(open) => {
+          setShowDeleteDialog(open)
+          if (!open) {
+            setAssignmentToDelete(null)
+            setDeleteOptions(null)
+          }
+        }}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Delete Assignment</DialogTitle>
+              <DialogTitle>
+                {deleteOptions ? 'Assignment Has Submissions' : 'Delete Assignment'}
+              </DialogTitle>
               <DialogDescription>
-                Are you sure you want to delete this assignment? This action cannot be undone.
+                {deleteOptions 
+                  ? `This assignment has ${deleteOptions.submissionCount} submission${deleteOptions.submissionCount !== 1 ? 's' : ''}. Choose how to proceed:`
+                  : 'Are you sure you want to delete this assignment? This action cannot be undone.'
+                }
               </DialogDescription>
             </DialogHeader>
             
-            <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-              <div className="flex items-start">
-                <AlertCircle className="w-5 h-5 text-yellow-600 mt-0.5 mr-3 flex-shrink-0" />
-                <div className="text-sm text-yellow-800">
-                  <p className="font-medium mb-1">Important:</p>
-                  <ul className="list-disc list-inside space-y-1">
-                    <li>This will permanently delete the assignment</li>
-                    <li>All assignment data will be lost</li>
-                    <li>Students will no longer be able to access it</li>
-                    <li>Cannot delete assignments with existing submissions</li>
-                  </ul>
+            {deleteOptions ? (
+              <div className="space-y-4">
+                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                  <div className="flex items-start">
+                    <AlertCircle className="w-5 h-5 text-blue-600 mt-0.5 mr-3 flex-shrink-0" />
+                    <div className="text-sm text-blue-800">
+                      <p className="font-medium mb-2">Choose an action:</p>
+                      <div className="space-y-3">
+                        <div className="flex items-start gap-3">
+                          <div className="w-2 h-2 bg-green-500 rounded-full mt-2"></div>
+                          <div>
+                            <p className="font-medium text-green-700">Archive Assignment (Recommended)</p>
+                            <p className="text-xs text-green-600">Assignment will be hidden but data preserved</p>
+                          </div>
+                        </div>
+                        <div className="flex items-start gap-3">
+                          <div className="w-2 h-2 bg-red-500 rounded-full mt-2"></div>
+                          <div>
+                            <p className="font-medium text-red-700">Force Delete</p>
+                            <p className="text-xs text-red-600">Permanently removes ALL data including submissions</p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
+            ) : (
+              <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                <div className="flex items-start">
+                  <AlertCircle className="w-5 h-5 text-yellow-600 mt-0.5 mr-3 flex-shrink-0" />
+                  <div className="text-sm text-yellow-800">
+                    <p className="font-medium mb-1">Important:</p>
+                    <ul className="list-disc list-inside space-y-1">
+                      <li>This will permanently delete the assignment</li>
+                      <li>All assignment data will be lost</li>
+                      <li>Students will no longer be able to access it</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            )}
             
-            <DialogFooter>
+            <DialogFooter className={deleteOptions ? 'flex-col gap-2 sm:flex-row' : ''}>
               <Button 
                 variant="outline" 
                 onClick={() => {
                   setShowDeleteDialog(false)
                   setAssignmentToDelete(null)
+                  setDeleteOptions(null)
                 }}
                 disabled={deleting}
+                className={deleteOptions ? 'w-full sm:w-auto' : ''}
               >
                 Cancel
               </Button>
-              <Button 
-                variant="destructive"
-                onClick={() => assignmentToDelete && deleteAssignment(assignmentToDelete)}
-                disabled={deleting}
-              >
-                {deleting ? 'Deleting...' : 'Delete Assignment'}
-              </Button>
+              
+              {deleteOptions ? (
+                <>
+                  <Button 
+                    variant="default"
+                    onClick={() => assignmentToDelete && deleteAssignment(assignmentToDelete, 'archive')}
+                    disabled={deleting}
+                    className="w-full sm:w-auto bg-green-600 hover:bg-green-700"
+                  >
+                    {deleting ? 'Archiving...' : 'Archive Assignment'}
+                  </Button>
+                  <Button 
+                    variant="destructive"
+                    onClick={() => assignmentToDelete && deleteAssignment(assignmentToDelete, 'force')}
+                    disabled={deleting}
+                    className="w-full sm:w-auto"
+                  >
+                    {deleting ? 'Force Deleting...' : 'Force Delete'}
+                  </Button>
+                </>
+              ) : (
+                <Button 
+                  variant="destructive"
+                  onClick={() => assignmentToDelete && deleteAssignment(assignmentToDelete)}
+                  disabled={deleting}
+                >
+                  {deleting ? 'Deleting...' : 'Delete Assignment'}
+                </Button>
+              )}
             </DialogFooter>
           </DialogContent>
         </Dialog>

@@ -9,7 +9,7 @@ export interface Auth0User {
 }
 
 export async function syncUserWithDatabase(auth0User: Auth0User): Promise<User> {
-  console.log('🔍 Syncing user with data:', auth0User)
+  // Sync user data with database
   
   // Validate required data
   if (!auth0User.sub || !auth0User.email) {

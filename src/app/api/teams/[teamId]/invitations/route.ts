@@ -267,8 +267,8 @@ export async function POST(
           }
         })
 
-        // TODO: Send email notification
-        // await sendInvitationEmail(email, team.name, token, role, message)
+        // Email notifications will be implemented in future version
+        // For now, invitations are handled through direct links
 
         results.push({
           email,

@@ -3,6 +3,7 @@ import { getSession } from '@auth0/nextjs-auth0'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { TeamType, TeamMemberRole } from '@prisma/client'
+import { createErrorResponse, createSuccessResponse, handleApiError } from '@/lib/api-helpers'
 
 // Generate a unique invite code
 function generateInviteCode(): string {
@@ -27,10 +28,7 @@ export async function GET(request: NextRequest) {
   try {
     const session = await getSession(request, NextResponse.next())
     if (!session?.user) {
-      return NextResponse.json(
-        { error: 'Unauthorized', message: 'Please log in to view teams' },
-        { status: 401 }
-      )
+      return createErrorResponse('Unauthorized', 'Please log in to view teams', 401)
     }
 
     const user = await prisma.user.findUnique({
@@ -39,10 +37,7 @@ export async function GET(request: NextRequest) {
     })
 
     if (!user) {
-      return NextResponse.json(
-        { error: 'User not found', message: 'User account not found' },
-        { status: 404 }
-      )
+      return createErrorResponse('User not found', 'User account not found', 404)
     }
 
     // Get teams where user is a member
@@ -111,10 +106,7 @@ export async function POST(request: NextRequest) {
     })
 
     if (!user) {
-      return NextResponse.json(
-        { error: 'User not found', message: 'User account not found' },
-        { status: 404 }
-      )
+      return createErrorResponse('User not found', 'User account not found', 404)
     }
 
     // Parse and validate request body

@@ -79,14 +79,11 @@ export class AnalyticsService {
     sessionId: string,
     finalTimeSpent: number
   ): Promise<PracticeSessionData> {
-    console.log(`🎯 Starting session completion:`, {
-      sessionId,
-      finalTimeSpent
-    })
+    // Complete session with final time tracking
     
     try {
       // Step 1: Fast transaction to update session status only
-      console.log(`🔄 Step 1: Updating session status for ${sessionId}`)
+      // Update session status to COMPLETED
       
       const updatedSession = await prisma.$transaction(async (tx) => {
         // Check if session exists and is active
@@ -100,7 +97,7 @@ export class AnalyticsService {
         }
         
         if (existingSession.status !== 'ACTIVE') {
-          console.log(`⚠️ Session ${sessionId} is already ${existingSession.status}`)
+          // Session already processed
           // Return the session as-is if already completed
           if (existingSession.status === 'COMPLETED') {
             const completedSession = await tx.practiceSession.findUnique({
@@ -111,7 +108,7 @@ export class AnalyticsService {
           throw new Error(`Session is ${existingSession.status}, cannot complete`)
         }
         
-        console.log(`✅ Session ${sessionId} is ACTIVE, proceeding with completion`)
+        // Session is active, proceed with completion
         
         // Update session as completed - ONLY session data, no analytics
         const session = await tx.practiceSession.update({
@@ -123,7 +120,7 @@ export class AnalyticsService {
           },
         })
         
-        console.log(`✅ Session ${sessionId} marked as COMPLETED with ${finalTimeSpent}s`)
+        // Session marked as completed
         return session
       }, {
         maxWait: 3000,
@@ -131,37 +128,33 @@ export class AnalyticsService {
       })
       
       // Step 2: Update analytics separately (outside transaction)
-      console.log(`📊 Step 2: Updating analytics for session ${sessionId}`)
+      // Update analytics asynchronously
       
       try {
         // Update user analytics
-        console.log(`📊 Updating user analytics for user ${updatedSession.userId}`)
+        // Update user analytics
         await this.updateUserAnalytics(updatedSession.userId, updatedSession)
 
         // Update category analytics
-        console.log(`📊 Updating category analytics for category ${updatedSession.categoryId}`)
+        // Update category analytics
         await this.updateCategoryAnalytics(
           updatedSession.userId,
           updatedSession.categoryId,
           updatedSession
         )
         
-        console.log(`✅ Analytics updated successfully for session ${sessionId}`)
+        // Analytics updated successfully
       } catch (analyticsError) {
         // Analytics failure shouldn't affect session completion
-        console.error(`⚠️ Analytics update failed for session ${sessionId}, but session is still completed:`, analyticsError)
+        console.error('Analytics update failed but session completed:', analyticsError)
         // We could queue this for retry later, but session is already marked complete
       }
       
-      console.log(`🎉 Session completion successful:`, {
-        sessionId: updatedSession.id,
-        status: updatedSession.status,
-        timeSpent: updatedSession.timeSpent
-      })
+      // Session completion successful
 
       return updatedSession as PracticeSessionData
     } catch (error) {
-      console.error(`❌ Error completing session ${sessionId}:`, error)
+      console.error('Error completing session:', error)
       
       // Check if the session was actually completed despite the error
       try {
@@ -171,7 +164,7 @@ export class AnalyticsService {
         })
         
         if (finalCheck?.status === 'COMPLETED') {
-          console.log(`✅ Session ${sessionId} was actually completed despite error`)
+          // Session was completed despite error
           const completedSession = await prisma.practiceSession.findUnique({
             where: { id: sessionId }
           })
