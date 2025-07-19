@@ -12,7 +12,7 @@ const updateTimeSchema = z.object({
 export async function POST(request: NextRequest) {
   try {
     // Get user session
-    const session = await getSession()
+    const session = await getSession(request, NextResponse.next())
     if (!session?.user) {
       return NextResponse.json(
         { error: 'Unauthorized', message: 'Please log in to update session time' },
@@ -135,7 +135,7 @@ export async function POST(request: NextRequest) {
 export async function GET(request: NextRequest) {
   try {
     // Get user session
-    const session = await getSession()
+    const session = await getSession(request, NextResponse.next())
     if (!session?.user) {
       return NextResponse.json(
         { error: 'Unauthorized', message: 'Please log in to view session time' },

@@ -195,7 +195,7 @@ export function TimeSpentChart({ timeRange }: TimeSpentChartProps) {
         <div className="text-sm text-gray-600">Recent daily activity</div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
           {data.slice(0, 12).map((day, index) => (
-            <div key={day.date} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+            <div key={`${day.date}-${index}`} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
               <div>
                 <div className="text-sm font-medium">
                   {new Date(day.date).toLocaleDateString('en-US', { 

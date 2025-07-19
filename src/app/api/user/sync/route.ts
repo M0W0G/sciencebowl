@@ -5,7 +5,7 @@ import { syncUserWithDatabase } from '@/lib/auth'
 export async function POST(request: NextRequest) {
   try {
     // For Next.js 15 App Router, getSession() doesn't need parameters
-    const session = await getSession()
+    const session = await getSession(request, NextResponse.next())
     
     console.log('🔍 Raw session:', JSON.stringify(session, null, 2))
     

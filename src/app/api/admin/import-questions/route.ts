@@ -6,7 +6,7 @@ import { importScienceBowlQuestions } from '@/../scripts/import-questions'
 export async function POST(request: NextRequest) {
   try {
     // Check authentication and admin role
-    const session = await getSession()
+    const session = await getSession(request, NextResponse.next())
     if (!session?.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }

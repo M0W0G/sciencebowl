@@ -13,7 +13,7 @@ const completeSessionSchema = z.object({
 export async function POST(request: NextRequest) {
   try {
     // Get user session
-    const session = await getSession()
+    const session = await getSession(request, NextResponse.next())
     if (!session?.user) {
       return NextResponse.json(
         { error: 'Unauthorized', message: 'Please log in to complete practice sessions' },
@@ -279,7 +279,7 @@ function generateRecommendations(accuracy: number, timeSpent: number, questionsC
 export async function GET(request: NextRequest) {
   try {
     // Get user session
-    const session = await getSession()
+    const session = await getSession(request, NextResponse.next())
     if (!session?.user) {
       return NextResponse.json(
         { error: 'Unauthorized', message: 'Please log in to view session history' },

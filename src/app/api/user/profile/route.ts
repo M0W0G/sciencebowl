@@ -5,7 +5,7 @@ import { getUserFromDatabase } from '@/lib/auth'
 export async function GET(request: NextRequest) {
   try {
     // For Next.js 15 App Router, getSession() doesn't need parameters
-    const session = await getSession()
+    const session = await getSession(request, NextResponse.next())
     
     if (!session?.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })

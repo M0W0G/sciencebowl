@@ -1,9 +1,9 @@
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { getSession } from '@auth0/nextjs-auth0'
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
-    const session = await getSession()
+    const session = await getSession(request, NextResponse.next())
     
     return NextResponse.json({
       hasSession: !!session,

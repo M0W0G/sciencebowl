@@ -2,26 +2,57 @@
 
 		
 Project Overview: Science Bowl Prep Platform
-					
-I am seeking to develop a resourceful and engaging online platform to help students prepare for the national-level competition. The goal is to create a more personable, interactive, and feature-rich alternative to the existing PrepForStem site (https://www.prepforstem.com/). The national-level content is often at a high school to early-college level, even for middle school contestants, so the platform must be rigorous and adaptive.
-					
-Key Features and Improvements
-					
-1. Answer Feedback System
-					
-Provide detailed explanations on why a student’s answer is correct or incorrect. Consider integrating an open-source large language model (LLM) to generate dynamic, context- aware feedback. This will encourage deeper understanding rather than rote memorization.
-					
-2. Performance Tracking & Analytics
-					
-Implement tracking for student performance across attempted questions. Display statistics on accuracy by category, progress over time, and areas of weakness. Take inspiration from platforms like Anki and UWorld.
-					
-3. Sleek, User-Friendly UI
-					
-Redesign the user interface to be clean, modern, and engaging. Ensure responsive design for both desktop and mobile users. Prioritize ease of navigation, clarity of information, and motivating visuals.
-					
-4. Classroom Functionality (lowest priority for integration)
-					
-Introduce the ability to create class groups with defined teacher and student roles. Allow teachers/coaches to assign custom tests, monitor progress, and tailor content for their teams. Facilitate collaborative learning and tracking at the team level. 
+
+A comprehensive, production-ready online platform for Science Bowl preparation featuring advanced analytics, team collaboration, and assignment management. Built with modern web technologies and designed for high school to early-college level competition preparation.
+
+## ✅ Completed Features
+
+### 1. Performance Tracking & Analytics ✅ PRODUCTION-READY
+- **Real-time Session Tracking**: Live session monitoring with accurate time measurement and race condition prevention
+- **GitHub-style Activity Heatmap**: Visual representation of daily practice activity throughout the year
+- **Category Performance Analytics**: Detailed accuracy tracking across all Science Bowl categories
+- **Strengths/Weaknesses Analysis**: AI-powered identification of areas needing improvement
+- **Professional Dashboard**: Comprehensive analytics dashboard with responsive design and mobile optimization
+- **Data Management**: Safe clearing of analytics data with confirmation dialogs
+
+### 2. Teams & Assignment System ✅ PRODUCTION-READY
+- **Team Management**: Create and manage multiple teams with role-based access control
+- **Teacher/Student Roles**: Comprehensive permission system for educational environments
+- **Assignment Creation**: Teachers can create assignments with manual question selection or auto-generation
+- **Consistent Question Assignment**: All students receive identical questions for fair assessment
+- **Assignment Grading**: Automatic scoring with detailed performance feedback
+- **Invitation System**: Email-based team invitations with role assignment capabilities
+
+### 3. Sleek, User-Friendly UI ✅ COMPLETED
+- **Modern Design System**: Clean, professional interface using Tailwind CSS and Shadcn/UI components
+- **Responsive Design**: Mobile-first approach ensuring optimal experience across all devices
+- **Intuitive Navigation**: Clear information hierarchy and easy-to-use interface elements
+- **Professional Branding**: Consistent blue color scheme suitable for educational platforms
+
+### 4. Advanced Practice System ✅ PRODUCTION-READY
+- **Multiple Practice Modes**: Flashcard, timed, and adaptive practice sessions
+- **Question Configuration**: Customizable difficulty levels, question types, and session parameters
+- **Progress Tracking**: Real-time session progress with accurate time measurement
+- **Session Management**: Professional session lifecycle with resume functionality and browser warnings
+
+## 🔄 In Development
+
+### 1. Answer Feedback System
+- **LLM Integration Framework**: Architecture prepared for dynamic, context-aware feedback
+- **Feedback Database Schema**: Models ready for storing AI-generated explanations
+- **UI Components**: Feedback display components implemented and ready for integration
+
+## 📋 Planned Features
+
+### 1. Advanced AI Features
+- **Personalized Learning Paths**: AI-driven question recommendations based on performance
+- **Predictive Analytics**: Performance forecasting and at-risk student identification
+- **Adaptive Difficulty**: Dynamic question difficulty adjustment based on user performance
+
+### 2. Enhanced Team Features  
+- **Team Analytics**: Comprehensive teacher dashboards for monitoring team progress
+- **Leaderboards**: Competitive elements to motivate student engagement
+- **Advanced Assignment Types**: Timed tests, collaborative assignments, and group challenges 
 				
 			
 			 			 			 		
@@ -224,6 +255,159 @@ npm run db:seed
 6. Run `npm run db:migrate` in production
 7. Deploy frontend to Vercel
 8. Verify Auth0 configuration and callbacks
+
+## API Endpoints Documentation
+
+### Teams Management APIs
+
+#### Team Operations
+- `GET /api/teams` - List user's teams with member counts and roles
+- `POST /api/teams` - Create new team (authenticated users)
+- `GET /api/teams/[teamId]` - Get team details with members and assignments
+- `PUT /api/teams/[teamId]` - Update team information (teachers only)
+- `DELETE /api/teams/[teamId]` - Delete team (creators only)
+
+#### Team Membership
+- `POST /api/teams/[teamId]/members` - Add member to team (teachers only)
+- `DELETE /api/teams/[teamId]/members/[userId]` - Remove member (teachers only)
+- `PUT /api/teams/[teamId]/members/[userId]` - Update member role (teachers only)
+
+#### Team Invitations
+- `POST /api/teams/[teamId]/invitations` - Send team invitation (teachers only)
+- `GET /api/teams/[teamId]/invitations` - List pending invitations
+- `POST /api/teams/invitations/[invitationId]/accept` - Accept invitation
+- `POST /api/teams/invitations/[invitationId]/decline` - Decline invitation
+- `DELETE /api/teams/[teamId]/invitations/[invitationId]` - Cancel invitation
+
+### Assignment Management APIs
+
+#### Assignment Operations
+- `GET /api/teams/[teamId]/assignments` - List team assignments
+- `POST /api/teams/[teamId]/assignments` - Create assignment (teachers only)
+- `GET /api/assignments/[assignmentId]` - Get assignment details
+- `PUT /api/assignments/[assignmentId]` - Update assignment (teachers only)
+- `DELETE /api/assignments/[assignmentId]` - Delete assignment (teachers only)
+
+#### Assignment Execution
+- `POST /api/assignments/[assignmentId]/start` - Start assignment session (students)
+- `POST /api/assignments/[assignmentId]/submit` - Submit assignment answers
+- `GET /api/assignments/[assignmentId]/results` - Get assignment results
+
+#### Assignment Analytics
+- `GET /api/assignments/[assignmentId]/analytics` - Assignment performance analytics (teachers)
+- `GET /api/teams/[teamId]/analytics` - Team performance overview (teachers)
+
+### Practice Session APIs
+
+#### Session Management
+- `POST /api/practice/session/start` - Initialize new practice session
+- `GET /api/practice/session/start` - Get active session details
+- `POST /api/practice/session/attempt` - Record answer attempt
+- `POST /api/practice/session/complete` - Complete session with analytics
+- `POST /api/practice/session/abandon` - Abandon active session
+- `POST /api/practice/session/update-time` - Update session time tracking
+
+### Analytics APIs
+
+#### User Analytics
+- `GET /api/analytics/user/stats` - User performance statistics
+- `GET /api/analytics/user/heatmap` - GitHub-style activity heatmap
+- `GET /api/analytics/user/time-spent` - Time tracking analytics
+- `GET /api/analytics/user/category-performance` - Category-wise performance
+- `GET /api/analytics/user/strengths-weaknesses` - Performance analysis
+- `GET /api/analytics/user/recent-activity` - Recent session activity
+
+#### User Management
+- `POST /api/user/clear-stats` - Clear all user analytics data
+- `GET /api/user/clear-stats` - Get stats summary before clearing
+- `POST /api/user/sync` - Sync user data with Auth0
+
+### Authentication & Security
+
+All API endpoints require authentication via Auth0 JWT tokens. Role-based access control is implemented:
+
+- **Students**: Can join teams, start assignments, view their own analytics
+- **Teachers**: Can create teams, manage assignments, view team analytics
+- **Admins**: Full system access (future implementation)
+
+### Request/Response Examples
+
+#### Create Team
+```typescript
+POST /api/teams
+{
+  "name": "Science Bowl Team 2024",
+  "description": "High school science bowl preparation team"
+}
+
+Response:
+{
+  "success": true,
+  "team": {
+    "id": "clx...",
+    "name": "Science Bowl Team 2024",
+    "description": "High school science bowl preparation team",
+    "createdAt": "2024-07-19T...",
+    "memberCount": 1,
+    "userRole": "TEACHER"
+  }
+}
+```
+
+#### Create Assignment
+```typescript
+POST /api/teams/[teamId]/assignments
+{
+  "title": "Physics Practice Set 1",
+  "description": "Mechanics and thermodynamics questions",
+  "questionSelectionMode": "AUTO",
+  "selectedCategories": ["clx-physics-mechanics", "clx-physics-thermo"],
+  "settings": {
+    "questionCount": 25,
+    "timeLimit": 1800,
+    "allowMultipleAttempts": false,
+    "randomizeQuestions": true,
+    "showExplanations": true
+  },
+  "assignToAllMembers": true,
+  "dueDate": "2024-07-25T23:59:59Z"
+}
+
+Response:
+{
+  "success": true,
+  "assignment": {
+    "id": "clx...",
+    "title": "Physics Practice Set 1",
+    "questionCount": 25,
+    "assignedMemberCount": 12,
+    "status": "PUBLISHED"
+  }
+}
+```
+
+#### Start Assignment
+```typescript
+POST /api/assignments/[assignmentId]/start
+
+Response:
+{
+  "success": true,
+  "session": {
+    "sessionId": "clx...",
+    "questions": [
+      {
+        "id": "clx...",
+        "prompt": "What is Newton's second law?",
+        "orderIndex": 1,
+        "pointValue": 10
+      }
+    ],
+    "totalQuestions": 25,
+    "timeLimit": 1800
+  }
+}
+```
 
 ## Production-Ready Analytics Strategy
 
@@ -649,11 +833,31 @@ model CategoryAnalytics {
 
 ## Recent Updates & Features
 
+### Teams & Assignment System ✅ COMPLETED
+- **Teams Management**: Production-ready teams system where users can create and join multiple teams
+- **Role-Based Access Control**: Teacher and student roles with appropriate permissions
+- **Invitation System**: Email-based team invitations with role assignment
+- **Assignment Creation**: Teachers can create assignments with manual question selection or auto-generation from categories
+- **Student Assignment Interface**: Dedicated interface for students to start and complete assignments
+- **Consistent Question Assignment**: All students receive identical questions for fairness
+- **Assignment Grading**: Automatic scoring with detailed performance feedback
+- **Assignment Tracking**: Complete assignment lifecycle management with status tracking
+
 ### Database Schema Enhancements
 - **Enhanced Question Model**: Updated to support both text and image-based questions with separate fields for question images (`questionImageUrl`) and answer images (`answerImageUrl`)
 - **Multiple Answer Support**: Added `QuestionAnswer` model to handle questions with multiple correct answers
 - **Question Types**: Added `SHORT_ANSWER` type to support Science Bowl "SA" questions alongside existing `TOSSUP`, `BONUS`, and `MULTIPLE_CHOICE` types
 - **Flexible Content**: Questions can now have optional text prompts (for image-only questions) and comprehensive metadata storage via JSON fields
+- **Teams Schema**: Complete teams and membership models with role-based access
+- **Assignment Schema**: Comprehensive assignment system with question relationships and scoring
+
+### Session Management System ✅ PRODUCTION-READY
+- **Race Condition Prevention**: Fixed session creation race conditions with recovery mechanisms
+- **Browser Warning System**: JavaScript warnings when closing tab during active sessions
+- **Accurate Time Tracking**: Fixed time tracking using database timestamps instead of client-side timing
+- **Session Completion**: Properly handles session completion with status updates
+- **Analytics Integration**: Real-time analytics updates with proper error handling
+- **Resume Functionality**: Users can resume abandoned sessions seamlessly
 
 ### Import System
 - **Science Bowl Dataset Integration**: Built comprehensive import system for Science Bowl questions with image support
@@ -670,6 +874,8 @@ model CategoryAnalytics {
 - **Navigation**: Comprehensive topic navigation with hierarchical category browsing
 - **Practice System**: Complete practice workflow with configuration, session management, and results
 - **User Dashboard**: Performance tracking and progress visualization
+- **Teams Interface**: Complete teams management with member roles and invitation system
+- **Assignment Interface**: Teacher dashboard for assignment creation and student interface for completion
 
 ### Practice System Architecture
 The practice system consists of three main components:
@@ -712,7 +918,7 @@ The practice system consists of three main components:
 - CUID instead of UUID for better performance
 - Proper foreign key constraints and cascading deletes
 
-**Prisma Schema:**
+**Complete Prisma Schema:**
 ```prisma
 // Enums
 enum UserRole {
@@ -733,61 +939,298 @@ enum Difficulty {
   VERY_HARD
 }
 
+enum QuestionType {
+  TOSSUP
+  BONUS
+  MULTIPLE_CHOICE
+  SHORT_ANSWER
+}
+
+enum SessionType {
+  FLASHCARD
+  TIMED
+  ADAPTIVE
+}
+
+enum SessionStatus {
+  ACTIVE
+  COMPLETED
+  ABANDONED
+}
+
+enum AssignmentStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
 // Core Models
 model User {
   id            String   @id @default(cuid())
-  auth0Sub      String?  @unique // Auth0 user ID
+  auth0Sub      String?  @unique @map("auth0_sub")
   email         String   @unique
   name          String
   role          UserRole @default(STUDENT)
-  emailVerified Boolean  @default(false)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  emailVerified Boolean  @default(false) @map("email_verified")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
   
   // Relations
-  answerAttempts      AnswerAttempt[]
-  classroomsAsTeacher Classroom[]
-  classroomMembers    ClassroomMember[]
-  progressMetrics     ProgressMetric[]
-  eventLogs           EventLog[]
+  answerAttempts       AnswerAttempt[]
+  practiceSessions     PracticeSession[]
+  userAnalytics        UserAnalytics?
+  categoryAnalytics    CategoryAnalytics[]
+  
+  // Teams relations
+  createdTeams         Team[] @relation("TeamCreator")
+  teamMemberships      TeamMember[]
+  sentInvitations      TeamInvitation[] @relation("InvitationSender")
+  receivedInvitations  TeamInvitation[] @relation("InvitationReceiver")
+  
+  // Assignment relations
+  assignedAssignments  AssignmentMember[]
+  assignmentSubmissions AssignmentSubmission[]
+  assignmentAnswers    AssignmentAnswer[]
+  
+  @@map("users")
 }
 
 model Question {
-  id         String     @id @default(cuid())
-  categoryId String
-  prompt     String
-  answer     String
-  difficulty Difficulty
-  createdAt  DateTime   @default(now())
+  id                   String       @id @default(cuid())
+  categoryId           String       @map("category_id")
+  questionType         QuestionType @map("question_type")
+  prompt               String
+  answer               String
+  explanation          String?
+  difficulty           Difficulty
+  questionImageUrl     String?      @map("question_image_url")
+  answerImageUrl       String?      @map("answer_image_url")
+  metadata             Json?
+  createdAt            DateTime     @default(now()) @map("created_at")
+  updatedAt            DateTime     @updatedAt @map("updated_at")
   
   // Relations
-  category       Category        @relation(fields: [categoryId], references: [id])
-  answerAttempts AnswerAttempt[]
+  category             Category            @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  answerAttempts       AnswerAttempt[]
+  questionAnswers      QuestionAnswer[]
+  bonusQuestionParts   BonusQuestionPart[]
+  assignmentQuestions  AssignmentQuestion[] @relation("AssignmentQuestions")
+  
+  @@index([categoryId, questionType])
+  @@index([difficulty, questionType])
+  @@map("questions")
+}
+
+// Teams & Assignment Models
+model Team {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  createdById String   @map("created_by_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  
+  // Relations
+  createdBy   User             @relation("TeamCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  members     TeamMember[]
+  invitations TeamInvitation[]
+  assignments Assignment[]
+  
+  @@index([createdById])
+  @@map("teams")
+}
+
+model TeamMember {
+  id       String     @id @default(cuid())
+  teamId   String     @map("team_id")
+  userId   String     @map("user_id")
+  role     MemberRole
+  joinedAt DateTime   @default(now()) @map("joined_at")
+  
+  // Relations
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@unique([teamId, userId])
+  @@index([teamId, role])
+  @@map("team_members")
+}
+
+model TeamInvitation {
+  id          String     @id @default(cuid())
+  teamId      String     @map("team_id")
+  senderUserId String    @map("sender_user_id")
+  receiverUserId String? @map("receiver_user_id")
+  email       String
+  role        MemberRole
+  accepted    Boolean?
+  expiresAt   DateTime   @map("expires_at")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  
+  // Relations
+  team         Team  @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  senderUser   User  @relation("InvitationSender", fields: [senderUserId], references: [id], onDelete: Cascade)
+  receiverUser User? @relation("InvitationReceiver", fields: [receiverUserId], references: [id], onDelete: Cascade)
+  
+  @@index([teamId])
+  @@index([email])
+  @@map("team_invitations")
+}
+
+model Assignment {
+  id          String           @id @default(cuid())
+  teamId      String           @map("team_id")
+  title       String
+  description String?
+  status      AssignmentStatus @default(DRAFT)
+  settings    Json
+  dueDate     DateTime?        @map("due_date")
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+  
+  // Relations
+  team            Team                   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  questions       AssignmentQuestion[]
+  assignedMembers AssignmentMember[]
+  submissions     AssignmentSubmission[]
+  
+  @@index([teamId, status])
+  @@map("assignments")
+}
+
+model AssignmentQuestion {
+  id           String   @id @default(cuid())
+  assignmentId String   @map("assignment_id")
+  questionId   String   @map("question_id")
+  orderIndex   Int      @map("order_index")
+  pointValue   Int      @default(10) @map("point_value")
+  createdAt    DateTime @default(now()) @map("created_at")
+  
+  // Relations
+  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  question   Question   @relation("AssignmentQuestions", fields: [questionId], references: [id], onDelete: Cascade)
+  
+  @@unique([assignmentId, questionId])
+  @@index([assignmentId, orderIndex])
+  @@map("assignment_questions")
+}
+
+model AssignmentMember {
+  id           String   @id @default(cuid())
+  assignmentId String   @map("assignment_id")
+  userId       String   @map("user_id")
+  assignedAt   DateTime @default(now()) @map("assigned_at")
+  
+  // Relations
+  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@unique([assignmentId, userId])
+  @@index([assignmentId])
+  @@map("assignment_members")
+}
+
+model AssignmentSubmission {
+  id           String   @id @default(cuid())
+  assignmentId String   @map("assignment_id")
+  userId       String   @map("user_id")
+  sessionId    String   @map("session_id")
+  score        Float
+  timeSpent    Int      @map("time_spent")
+  submittedAt  DateTime @default(now()) @map("submitted_at")
+  
+  // Relations
+  assignment Assignment        @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session    PracticeSession  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  answers    AssignmentAnswer[]
+  
+  @@unique([assignmentId, userId])
+  @@index([assignmentId, score])
+  @@map("assignment_submissions")
+}
+
+model AssignmentAnswer {
+  id               String   @id @default(cuid())
+  submissionId     String   @map("submission_id")
+  questionId       String   @map("question_id")
+  submittedAnswer  String   @map("submitted_answer")
+  isCorrect        Boolean  @map("is_correct")
+  pointsEarned     Int      @map("points_earned")
+  answeredAt       DateTime @default(now()) @map("answered_at")
+  
+  // Relations
+  submission AssignmentSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  question   Question             @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  user       User                 @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  
+  @@unique([submissionId, questionId])
+  @@index([submissionId])
+  @@map("assignment_answers")
+}
+
+// Practice & Analytics Models
+model PracticeSession {
+  id               String        @id @default(cuid())
+  userId           String        @map("user_id")
+  categoryId       String        @map("category_id")
+  sessionType      SessionType   @map("session_type")
+  status           SessionStatus @default(ACTIVE)
+  startedAt        DateTime      @default(now()) @map("started_at")
+  completedAt      DateTime?     @map("completed_at")
+  questionsCount   Int           @default(0) @map("questions_count")
+  correctAnswers   Int           @default(0) @map("correct_answers")
+  timeSpent        Int           @default(0) @map("time_spent")
+  configuration    Json
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+  
+  // Relations
+  user               User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category           Category               @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  answerAttempts     AnswerAttempt[]
+  assignmentSubmissions AssignmentSubmission[]
+  
+  @@index([userId, startedAt])
+  @@index([categoryId, startedAt])
+  @@index([status, startedAt])
+  @@map("practice_sessions")
 }
 
 model AnswerAttempt {
   id              String   @id @default(cuid())
-  userId          String
-  questionId      String
-  submittedAnswer String
-  isCorrect       Boolean
-  attemptedAt     DateTime @default(now())
+  sessionId       String?  @map("session_id")
+  userId          String   @map("user_id")
+  questionId      String   @map("question_id")
+  submittedAnswer String   @map("submitted_answer")
+  isCorrect       Boolean  @map("is_correct")
+  responseTime    Int?     @map("response_time")
+  attemptedAt     DateTime @default(now()) @map("attempted_at")
   
   // Relations
-  user         User           @relation(fields: [userId], references: [id])
-  question     Question       @relation(fields: [questionId], references: [id])
-  feedbackLogs FeedbackLog[]  // One-to-many relationship
+  session      PracticeSession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question     Question         @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  feedbackLogs FeedbackLog[]
+  
+  @@index([userId, attemptedAt])
+  @@index([questionId, isCorrect])
+  @@index([sessionId])
+  @@map("answer_attempts")
 }
 
 model FeedbackLog {
   id           String   @id @default(cuid())
-  attemptId    String
-  modelName    String
-  feedbackText String
-  createdAt    DateTime @default(now())
+  attemptId    String   @map("attempt_id")
+  modelName    String   @map("model_name")
+  feedbackText String   @map("feedback_text")
+  createdAt    DateTime @default(now()) @map("created_at")
   
   // Relations
-  attempt AnswerAttempt @relation(fields: [attemptId], references: [id])
+  attempt AnswerAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  
+  @@index([attemptId])
+  @@map("feedback_logs")
 }
 ```
 
@@ -797,6 +1240,38 @@ model FeedbackLog {
 - Email verification tracking for account security
 - Parameterized queries via Prisma prevent SQL injection
 - Row-level security can be implemented for multi-tenant data
+
+## Bug Fixes & Technical Improvements
+
+### Session Management Fixes ✅ RESOLVED
+- **Race Condition Prevention**: Fixed session creation race conditions causing "Failed to start session" errors
+- **Transaction Timeout Issues**: Separated critical session updates from slow analytics calculations to prevent 15s timeout errors  
+- **Accurate Time Tracking**: Fixed time tracking showing 0s by using database timestamps instead of client-side timing
+- **Session Completion**: Fixed sessions remaining ACTIVE after completion by properly updating status
+- **Browser Warnings**: Added JavaScript warnings when closing tab during active sessions using beforeunload event
+
+### Next.js 15 Compatibility Fixes ✅ RESOLVED  
+- **Params Handling**: Fixed "params should be awaited before using its properties" errors by updating params type to Promise
+- **React.use() Implementation**: Updated components to use React.use() for async params in Next.js 15
+- **Route Parameter Access**: Fixed assignment starting errors by properly awaiting params in API routes
+
+### Database & Schema Fixes ✅ RESOLVED
+- **Field Naming**: Fixed Prisma "Unknown field `text`" errors by correcting field names (text → prompt)
+- **Foreign Key Constraints**: Added proper cascading deletes and relationships
+- **Index Optimization**: Added composite indexes for efficient time-series queries
+- **Transaction Management**: Implemented proper transaction boundaries with timeout handling
+
+### UI Component Fixes ✅ RESOLVED
+- **Dropdown Transparency**: Fixed select dropdown menus having transparent backgrounds by using explicit colors (bg-white text-gray-900)
+- **React Key Duplicates**: Fixed "Encountered two children with the same key" errors by using unique keys
+- **Assignment Creation**: Fixed "A <Select.Item /> must have a value prop" errors by properly handling empty values
+- **Loading States**: Added proper loading states and error handling throughout the application
+
+### Analytics & Performance Fixes ✅ RESOLVED
+- **Time Unit Display**: Fixed analytics showing 29 seconds as 29 minutes by adding proper time conversions
+- **Analytics Calculation**: Separated session completion from analytics updates to prevent timeouts
+- **Real-time Updates**: Implemented efficient 30-second periodic updates for session time tracking
+- **Data Integrity**: Added comprehensive validation and error recovery mechanisms
 
 # Proposed Question Hierarchy
 Arts
