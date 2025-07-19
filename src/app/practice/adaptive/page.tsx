@@ -44,6 +44,7 @@ export default function AdaptivePracticePage() {
   const [showAnswer, setShowAnswer] = useState(false);
   const [points, setPoints] = useState(0);
   const [streak, setStreak] = useState(0);
+  const [sessionCategoriesPracticed, setSessionCategoriesPracticed] = useState<Set<string>>(new Set());
 
   // Fetch user ability on load
   useEffect(() => {
@@ -90,6 +91,10 @@ export default function AdaptivePracticePage() {
       if (response.ok) {
         const sessionData = await response.json();
         setSession(sessionData);
+        // Reset session-specific state
+        setPoints(0);
+        setStreak(0);
+        setSessionCategoriesPracticed(new Set());
         await getNextQuestion(sessionData.session_id);
       } else {
         alert('Failed to start adaptive session');
@@ -170,10 +175,14 @@ export default function AdaptivePracticePage() {
           setStreak(0);
         }
 
-        // Update session state
+        // Update session state and category tracking
+        if (currentQuestion?.category_name) {
+          setSessionCategoriesPracticed(prev => new Set([...prev, currentQuestion.category_name]));
+        }
+        
         setSession(prev => prev ? {
           ...prev,
-          questions_served: prev.questions_served + 1,
+          questions_served: (prev.questions_served || 0) + 1,
           user_ability: result.new_ability || prev.user_ability
         } : null);
 
@@ -230,7 +239,7 @@ export default function AdaptivePracticePage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="text-center">
                 <div className="text-2xl font-bold text-blue-600">
                   {userAbility.global_ability?.toFixed(2) || 'N/A'}
@@ -242,12 +251,6 @@ export default function AdaptivePracticePage() {
                   {userAbility.confidence_level}
                 </Badge>
                 <div className="text-sm text-gray-600 mt-1">Confidence Level</div>
-              </div>
-              <div className="text-center">
-                <div className="text-2xl font-bold text-purple-600">
-                  {userAbility.category_abilities ? Object.keys(userAbility.category_abilities).length : 0}
-                </div>
-                <div className="text-sm text-gray-600">Categories Practiced</div>
               </div>
             </div>
           </CardContent>
@@ -266,7 +269,7 @@ export default function AdaptivePracticePage() {
           <CardContent>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <div className="text-center">
-                <div className="text-xl font-bold text-blue-600">{session.questions_served}</div>
+                <div className="text-xl font-bold text-blue-600">{session.questions_served || 0}</div>
                 <div className="text-sm text-gray-600">Questions</div>
               </div>
               <div className="text-center">
@@ -279,12 +282,9 @@ export default function AdaptivePracticePage() {
               </div>
               <div className="text-center">
                 <div className="text-xl font-bold text-orange-600">
-                  {session.algorithm_config?.target_success_rate ? 
-                    (session.algorithm_config.target_success_rate * 100).toFixed(0) + '%' : 
-                    'N/A'
-                  }
+                  {sessionCategoriesPracticed.size}
                 </div>
-                <div className="text-sm text-gray-600">Target Rate</div>
+                <div className="text-sm text-gray-600">Categories</div>
               </div>
             </div>
           </CardContent>

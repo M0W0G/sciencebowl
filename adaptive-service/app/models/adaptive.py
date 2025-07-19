@@ -54,6 +54,7 @@ class AdaptiveSessionResponse(BaseResponse):
     algorithm_config: AlgorithmConfig
     estimated_questions: int = Field(description="Estimated questions in session")
     first_question: Optional[QuestionMetadata] = None
+    questions_served: int = Field(default=0, description="Questions served in this session")
 
 
 class NextQuestionRequest(BaseModel):

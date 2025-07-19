@@ -77,13 +77,8 @@ async def start_adaptive_session(
     try:
         db_service = DatabaseService(db)
         
-        # Validate user exists
-        user_exists = await db_service.user_exists(request.user_id)
-        if not user_exists:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="User not found"
-            )
+        # Ensure user exists in database
+        await db_service.ensure_user_exists(request.user_id)
         
         # Load user's ability state
         ability_state = await db_service.get_user_ability_state(request.user_id)
@@ -153,7 +148,8 @@ async def start_adaptive_session(
             target_categories=valid_categories,
             algorithm_config=algorithm_config,
             estimated_questions=estimated_questions,
-            first_question=first_question
+            first_question=first_question,
+            questions_served=0
         )
         
     except HTTPException:

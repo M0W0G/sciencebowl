@@ -37,6 +37,29 @@ class DatabaseService:
             logger.error("Error checking user existence", user_id=user_id, error=str(e))
             return False
     
+    async def ensure_user_exists(self, user_id: str) -> None:
+        """Ensure user exists in database, create if not."""
+        try:
+            if not await self.user_exists(user_id):
+                # Create user with minimal required fields
+                await self.session.execute(
+                    text("""
+                        INSERT INTO users (id, email, name, created_at, updated_at)
+                        VALUES (:user_id, :email, :name, NOW(), NOW())
+                        ON CONFLICT (id) DO NOTHING
+                    """),
+                    {
+                        "user_id": user_id,
+                        "email": f"{user_id}@example.com",  # Placeholder email
+                        "name": "Adaptive Practice User"  # Default name
+                    }
+                )
+                await self.session.commit()
+                logger.info("Created user for adaptive practice", user_id=user_id)
+        except Exception as e:
+            logger.error("Error ensuring user exists", user_id=user_id, error=str(e))
+            raise
+    
     async def get_user_ability_state(self, user_id: str) -> UserAbilityState:
         """Get user's ability state, creating if not exists."""
         try:
