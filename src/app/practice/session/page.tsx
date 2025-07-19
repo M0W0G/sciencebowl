@@ -241,8 +241,8 @@ function PracticeSessionContent() {
         }
       }
 
-      const { sessionId } = await sessionResponse.json()
-      console.log('✅ Session created successfully:', sessionId)
+      const { sessionId, startedAt } = await sessionResponse.json()
+      console.log('✅ Session created successfully:', sessionId, 'started at:', startedAt)
 
       // Fetch questions from API
       const questionsResponse = await fetch('/api/practice/questions', {
@@ -260,13 +260,16 @@ function PracticeSessionContent() {
 
       const questions = await questionsResponse.json()
       
+      // Use the actual database startedAt timestamp for accurate timing
+      const sessionStartTime = new Date(startedAt).getTime()
+      
       setSession({
         sessionId,
         questions,
         currentIndex: 0,
         showAnswer: false,
         userResponses: new Array(questions.length).fill(null),
-        startTime: Date.now(),
+        startTime: sessionStartTime,
         questionStartTime: Date.now(),
         config
       })
@@ -342,8 +345,8 @@ function PracticeSessionContent() {
         currentIndex = userResponses.length - 1 // All questions answered
       }
       
-      // Set up session with proper time tracking
-      const sessionStartTime = Date.now() - (sessionData.timeSpent * 1000)
+      // Set up session with proper time tracking using database timestamp
+      const sessionStartTime = new Date(sessionData.startedAt).getTime()
       
       setSession({
         sessionId: sessionData.id,

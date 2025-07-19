@@ -211,10 +211,17 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Return success response
+    // Get the created session details for proper time tracking
+    const createdSession = await prisma.practiceSession.findUnique({
+      where: { id: sessionId },
+      select: { id: true, startedAt: true }
+    })
+
+    // Return success response with startedAt for accurate frontend timing
     return NextResponse.json({
       success: true,
       sessionId,
+      startedAt: createdSession?.startedAt || new Date(),
       message: 'Practice session started successfully',
       category: category.name,
       configuration

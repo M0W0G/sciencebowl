@@ -209,11 +209,10 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Update session start time to current time for proper time tracking
+    // Just update the updatedAt timestamp - preserve original startedAt
     await prisma.practiceSession.update({
       where: { id: sessionId },
       data: {
-        startedAt: new Date(),
         updatedAt: new Date()
       }
     })
@@ -222,7 +221,8 @@ export async function POST(request: NextRequest) {
       success: true,
       message: 'Session resumed successfully',
       sessionId: sessionId,
-      resumedAt: new Date()
+      resumedAt: new Date(),
+      originalStartedAt: sessionData.startedAt
     })
 
   } catch (error) {

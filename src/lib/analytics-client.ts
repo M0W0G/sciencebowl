@@ -73,7 +73,7 @@ export class AnalyticsClient {
     
     return {
       totalQuestions: userAnalytics.totalQuestions || 0,
-      totalTime: userAnalytics.totalTimeSpent || 0,
+      totalTime: (userAnalytics.totalTimeSpent || 0) / 60, // Convert seconds to minutes
       averageAccuracy: userAnalytics.averageAccuracy || 0,
       currentStreak: userAnalytics.currentStreak || 0,
       longestStreak: userAnalytics.longestStreak || 0,
@@ -91,7 +91,7 @@ export class AnalyticsClient {
     
     return sessions.map((session: any) => ({
       date: new Date(session.completedAt || session.startedAt).toISOString().split('T')[0],
-      timeSpent: session.timeSpent || 0,
+      timeSpent: (session.timeSpent || 0) / 60, // Convert seconds to minutes
       questionsAnswered: session.questionsCount || 0,
       efficiency: session.questionsCount > 0 ? session.questionsCount / (session.timeSpent / 60) : 0
     }))

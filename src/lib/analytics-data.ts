@@ -184,7 +184,7 @@ export async function getAnalyticsData(timeRange: string = '30d') {
       date: session.startedAt ? new Date(session.startedAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
       questionsAnswered: session.questionsCount || 0,
       correctAnswers: session.correctAnswers || 0,
-      timeSpent: session.timeSpent || 0,
+      timeSpent: (session.timeSpent || 0) / 60, // Convert seconds to minutes
       sessionType: session.sessionType || 'FLASHCARD',
       categories: [{ name: session.category?.name || 'Unknown' }]
     }))
