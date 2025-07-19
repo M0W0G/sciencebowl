@@ -137,10 +137,10 @@ class DatabaseService:
             )
     
     async def get_available_categories(self, user_id: str) -> List[str]:
-        """Get all available categories."""
+        """Get all available categories including subcategories."""
         try:
             result = await self.session.execute(
-                text("SELECT id FROM categories WHERE parent_id IS NULL")
+                text("SELECT id FROM categories")  # Get all categories, not just top-level
             )
             return [row[0] for row in result]
         except Exception as e:
@@ -153,9 +153,24 @@ class DatabaseService:
             placeholders = ",".join([f":cat_{i}" for i in range(len(category_ids))])
             params = {f"cat_{i}": cat_id for i, cat_id in enumerate(category_ids)}
             
+            # First try exact name matches
             result = await self.session.execute(
                 text(f"SELECT id FROM categories WHERE name IN ({placeholders})"),
                 params
+            )
+            exact_matches = [row[0] for row in result]
+            
+            # If we found exact matches, return them
+            if exact_matches:
+                return exact_matches
+            
+            # Otherwise, try partial matches for broader category inclusion
+            like_placeholders = " OR ".join([f"name ILIKE :like_cat_{i}" for i in range(len(category_ids))])
+            like_params = {f"like_cat_{i}": f"%{cat_id}%" for i, cat_id in enumerate(category_ids)}
+            
+            result = await self.session.execute(
+                text(f"SELECT id FROM categories WHERE {like_placeholders}"),
+                like_params
             )
             return [row[0] for row in result]
         except Exception as e:
@@ -236,7 +251,7 @@ class DatabaseService:
                 params.update(exclude_params)
                 query += f" AND q.id NOT IN ({exclude_placeholders})"
             
-            query += " LIMIT 100"  # Reasonable limit for performance
+            query += " LIMIT 1000"  # Increased limit to access more questions
             
             result = await self.session.execute(text(query), params)
             
@@ -255,6 +270,7 @@ class DatabaseService:
                     guessing_parameter=row.guessing_parameter
                 ))
             
+            logger.info(f"Retrieved {len(questions)} questions for categories {category_ids}")
             return questions
             
         except Exception as e:

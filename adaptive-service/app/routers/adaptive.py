@@ -259,7 +259,7 @@ async def get_next_question(
         
         # Update recent questions cache
         context.recent_questions.append(selected_question.question_id)
-        if len(context.recent_questions) > 10:  # Keep last 10 questions
+        if len(context.recent_questions) > 50:  # Keep last 50 questions to reduce repetition
             context.recent_questions.popleft()
         
         await _update_session_context_cache(request.session_id, context)
@@ -566,7 +566,7 @@ async def _get_next_question_for_session(
         target_categories=target_categories,
         algorithm_config=algorithm_config,
         questions_answered=0,
-        recent_questions=deque(maxlen=10),
+        recent_questions=deque(maxlen=50),
         category_counts=defaultdict(int),
         difficulty_distribution=defaultdict(int),
         time_in_session=0
@@ -634,7 +634,7 @@ async def _load_session_context(
             target_categories=cached_context['target_categories'],
             algorithm_config=AlgorithmConfig(**cached_context['algorithm_config']),
             questions_answered=cached_context.get('questions_answered', 0),
-            recent_questions=deque(cached_context.get('recent_questions', []), maxlen=10),
+            recent_questions=deque(cached_context.get('recent_questions', []), maxlen=50),
             category_counts=defaultdict(int, cached_context.get('category_counts', {})),
             difficulty_distribution=defaultdict(int, cached_context.get('difficulty_distribution', {})),
             time_in_session=_calculate_session_time(cached_context.get('session_start_time'))
@@ -654,7 +654,7 @@ async def _load_session_context(
             target_categories=session['target_categories'],
             algorithm_config=AlgorithmConfig(**session['algorithm_config']),
             questions_answered=session_stats.get('questions_answered', 0),
-            recent_questions=deque(session_stats.get('recent_questions', []), maxlen=10),
+            recent_questions=deque(session_stats.get('recent_questions', []), maxlen=50),
             category_counts=defaultdict(int, session_stats.get('category_counts', {})),
             difficulty_distribution=defaultdict(int, session_stats.get('difficulty_distribution', {})),
             time_in_session=session_stats.get('time_in_session', 0)

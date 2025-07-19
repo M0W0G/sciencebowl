@@ -179,7 +179,7 @@ export default function AdaptivePracticePage() {
 
         // Refresh user ability and proceed to next question
         if (user?.sub) {
-          fetchUserAbility(user.sub);
+          await fetchUserAbility(user.sub);
         }
         
         // Automatically proceed to next question after a brief delay
@@ -279,7 +279,10 @@ export default function AdaptivePracticePage() {
               </div>
               <div className="text-center">
                 <div className="text-xl font-bold text-orange-600">
-                  {(session.target_success_rate * 100).toFixed(0)}%
+                  {session.algorithm_config?.target_success_rate ? 
+                    (session.algorithm_config.target_success_rate * 100).toFixed(0) + '%' : 
+                    'N/A'
+                  }
                 </div>
                 <div className="text-sm text-gray-600">Target Rate</div>
               </div>
