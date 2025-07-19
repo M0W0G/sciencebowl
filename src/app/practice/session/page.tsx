@@ -104,7 +104,9 @@ function PracticeSessionContent() {
 
     const timeUpdateInterval = setInterval(async () => {
       try {
-        await fetch('/api/practice/session/update-time', {
+        console.log(`🕐 Updating session time: ${Math.floor(timeElapsed / 1000)} seconds`)
+        
+        const response = await fetch('/api/practice/session/update-time', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -114,34 +116,44 @@ function PracticeSessionContent() {
             currentTimeSpent: timeElapsed
           }),
         })
+        
+        if (response.ok) {
+          const result = await response.json()
+          console.log('✅ Time update successful:', result.timeSpent, 'seconds')
+        } else {
+          const error = await response.json()
+          console.warn('⚠️ Time update failed:', error.message)
+        }
       } catch (error) {
-        // Silently fail - this is for accuracy, not critical
-        console.debug('Time update failed:', error)
+        console.warn('⚠️ Time update network error:', error)
       }
     }, 30000) // Update every 30 seconds
 
     return () => clearInterval(timeUpdateInterval)
   }, [session, timeElapsed])
 
-  // Handle page unload to update session time
+  // Handle page unload to warn about unsaved changes and attempt to save state
   useEffect(() => {
-    const handleBeforeUnload = async () => {
-      if (session) {
-        // Update session time before leaving
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (session && session.userResponses.some(r => r !== null)) {
+        // Try to synchronously update session time using sendBeacon
         try {
-          await fetch('/api/practice/session/update-time', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              sessionId: session.sessionId,
-              currentTimeSpent: timeElapsed
-            }),
+          const data = JSON.stringify({
+            sessionId: session.sessionId,
+            currentTimeSpent: timeElapsed
           })
+          
+          // Use sendBeacon for reliable data transmission during page unload
+          navigator.sendBeacon('/api/practice/session/update-time', data)
         } catch (error) {
           console.debug('Failed to update time on page unload:', error)
         }
+        
+        // Show warning dialog
+        const message = 'You have an active practice session. Your progress may be lost if you leave now.'
+        e.preventDefault()
+        e.returnValue = message
+        return message
       }
     }
 
@@ -180,7 +192,12 @@ function PracticeSessionContent() {
         timeLimit: searchParams.get('timeLimit') ? parseInt(searchParams.get('timeLimit')!) : undefined
       }
 
-      // Start analytics session
+      // Start analytics session with timeout
+      const controller = new AbortController()
+      const timeoutId = setTimeout(() => controller.abort(), 15000) // 15 second timeout
+      
+      console.log('🚀 Starting new practice session...')
+      
       const sessionResponse = await fetch('/api/practice/session/start', {
         method: 'POST',
         headers: {
@@ -198,6 +215,9 @@ function PracticeSessionContent() {
             timeLimit: config.timeLimit
           }
         }),
+        signal: controller.signal
+      }).finally(() => {
+        clearTimeout(timeoutId)
       })
 
       if (!sessionResponse.ok) {
@@ -205,15 +225,24 @@ function PracticeSessionContent() {
         
         // Handle active session error differently
         if (sessionResponse.status === 409 && errorData.error === 'Active session exists') {
+          console.log('⚠️ Active session detected:', errorData.activeSessionId)
           setActiveSessionError(errorData)
           setLoading(false)
           return
         }
         
-        throw new Error(errorData.message || 'Failed to start practice session')
+        // More specific error messages
+        if (sessionResponse.status === 400) {
+          throw new Error(`Invalid request: ${errorData.message || 'Please check your session configuration'}`)
+        } else if (sessionResponse.status === 500) {
+          throw new Error('Server error - please try again in a moment')
+        } else {
+          throw new Error(errorData.message || 'Failed to start practice session')
+        }
       }
 
       const { sessionId } = await sessionResponse.json()
+      console.log('✅ Session created successfully:', sessionId)
 
       // Fetch questions from API
       const questionsResponse = await fetch('/api/practice/questions', {
@@ -242,7 +271,20 @@ function PracticeSessionContent() {
         config
       })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to initialize practice session')
+      console.error('❌ Session initialization error:', err)
+      
+      // Handle different types of errors
+      if (err instanceof Error) {
+        if (err.name === 'AbortError') {
+          setError('Request timed out - please check your connection and try again')
+        } else if (err.message.includes('fetch')) {
+          setError('Network error - please check your connection')
+        } else {
+          setError(err.message)
+        }
+      } else {
+        setError('Failed to initialize practice session')
+      }
     } finally {
       setLoading(false)
     }
@@ -435,6 +477,14 @@ function PracticeSessionContent() {
       // Use timeElapsed state instead of recalculating for accuracy
       const finalTimeSpent = Math.floor(timeElapsed / 1000) // in seconds
       
+      console.log(`🏁 Completing session:`, {
+        sessionId: session.sessionId,
+        timeElapsed: timeElapsed,
+        finalTimeSpent: finalTimeSpent,
+        questionsAnswered: totalAnswered,
+        correctAnswers: correctCount
+      })
+      
       // Complete the session in analytics
       const response = await fetch('/api/practice/session/complete', {
         method: 'POST',
@@ -449,15 +499,26 @@ function PracticeSessionContent() {
       
       if (response.ok) {
         const sessionData = await response.json()
-        // Navigate to results page with analytics data
-        router.push(`/practice/results?sessionId=${session.sessionId}&accuracy=${accuracy.toFixed(1)}&correct=${correctCount}&total=${totalAnswered}&timeElapsed=${finalTimeSpent}`)
+        // Show success message briefly before navigating
+        setSubmissionSuccess(true)
+        setSubmissionError(null)
+        
+        // Navigate to results page with analytics data after brief delay
+        setTimeout(() => {
+          router.push(`/practice/results?sessionId=${session.sessionId}&accuracy=${accuracy.toFixed(1)}&correct=${correctCount}&total=${totalAnswered}&timeElapsed=${finalTimeSpent}`)
+        }, 500)
       } else {
         const errorData = await response.json()
         
-        // If session was already completed, still navigate to results
+        // If session was already completed, treat as success
         if (response.status === 409 && errorData.sessionSummary) {
-          router.push(`/practice/results?sessionId=${session.sessionId}&accuracy=${accuracy.toFixed(1)}&correct=${correctCount}&total=${totalAnswered}&timeElapsed=${finalTimeSpent}`)
+          setSubmissionSuccess(true)
+          setSubmissionError(null)
+          setTimeout(() => {
+            router.push(`/practice/results?sessionId=${session.sessionId}&accuracy=${accuracy.toFixed(1)}&correct=${correctCount}&total=${totalAnswered}&timeElapsed=${finalTimeSpent}`)
+          }, 500)
         } else {
+          // Only show error for actual failures
           setSubmissionError(errorData.message || 'Failed to complete session')
           // Still navigate after showing error
           setTimeout(() => {
@@ -663,6 +724,19 @@ function PracticeSessionContent() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-gray-50 py-8">
+      {/* Completion Overlay */}
+      {completingSession && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center">
+          <div className="bg-white rounded-lg p-8 text-center">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+            <h3 className="text-xl font-semibold mb-2">Saving Your Session</h3>
+            <p className="text-gray-600">Recording your results and calculating statistics...</p>
+            {submissionSuccess && (
+              <p className="text-green-600 mt-2">✅ Session saved successfully!</p>
+            )}
+          </div>
+        </div>
+      )}
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <div className="flex items-center justify-between mb-8">

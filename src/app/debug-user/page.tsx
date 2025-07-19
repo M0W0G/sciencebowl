@@ -3,13 +3,15 @@
 import { useUser } from '@auth0/nextjs-auth0/client'
 import { Button } from '@/components/ui/button'
 import { useState } from 'react'
-import { Trash2, AlertTriangle, CheckCircle, Loader2 } from 'lucide-react'
+import { Trash2, AlertTriangle, CheckCircle, Loader2, BarChart3 } from 'lucide-react'
 
 export default function DebugUserPage() {
   const { user, isLoading, error } = useUser()
   const [clearingStats, setClearingStats] = useState(false)
   const [clearStatsResult, setClearStatsResult] = useState<{ success: boolean; message: string } | null>(null)
   const [showConfirmation, setShowConfirmation] = useState(false)
+  const [sessionStatus, setSessionStatus] = useState<any>(null)
+  const [loadingStatus, setLoadingStatus] = useState(false)
 
   const handleClearAllStats = async () => {
     if (!user) return
@@ -38,6 +40,27 @@ export default function DebugUserPage() {
       
       // Clear result after 5 seconds
       setTimeout(() => setClearStatsResult(null), 5000)
+    }
+  }
+
+  const handleCheckSessionStatus = async () => {
+    setLoadingStatus(true)
+    setSessionStatus(null)
+    
+    try {
+      const response = await fetch('/api/debug/session-status')
+      
+      if (response.ok) {
+        const data = await response.json()
+        setSessionStatus(data)
+      } else {
+        const errorData = await response.json()
+        setSessionStatus({ error: true, message: errorData.message })
+      }
+    } catch (error) {
+      setSessionStatus({ error: true, message: 'Network error occurred' })
+    } finally {
+      setLoadingStatus(false)
     }
   }
 
@@ -233,6 +256,88 @@ export default function DebugUserPage() {
                     </>
                   )}
                 </div>
+              </div>
+            </div>
+          )}
+
+          {/* Session Status Debug */}
+          {user && (
+            <div className="bg-white rounded-lg shadow p-6">
+              <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+                <BarChart3 className="w-5 h-5 text-blue-500" />
+                Session Status Debug
+              </h2>
+              
+              <div className="space-y-4">
+                <div className="flex gap-3">
+                  <Button 
+                    onClick={handleCheckSessionStatus}
+                    disabled={loadingStatus}
+                    variant="outline"
+                    className="flex items-center gap-2"
+                  >
+                    {loadingStatus ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        Loading...
+                      </>
+                    ) : (
+                      <>
+                        <BarChart3 className="w-4 h-4" />
+                        Check Session Status
+                      </>
+                    )}
+                  </Button>
+                </div>
+
+                {sessionStatus && (
+                  <div className="bg-gray-50 p-4 rounded-lg">
+                    {sessionStatus.error ? (
+                      <div className="text-red-600">
+                        <strong>Error:</strong> {sessionStatus.message}
+                      </div>
+                    ) : (
+                      <div className="space-y-4">
+                        <div>
+                          <strong>User:</strong> {sessionStatus.user.email} (ID: {sessionStatus.user.id})
+                        </div>
+                        <div>
+                          <strong>Current Time:</strong> {new Date(sessionStatus.currentTime).toLocaleString()}
+                        </div>
+                        <div>
+                          <strong>Sessions ({sessionStatus.sessions.length}):</strong>
+                          <div className="mt-2 space-y-2">
+                            {sessionStatus.sessions.map((session: any, index: number) => (
+                              <div key={session.id} className="bg-white p-3 rounded border text-sm">
+                                <div className="grid grid-cols-2 gap-2">
+                                  <div><strong>Status:</strong> <span className={`px-2 py-1 rounded text-xs ${
+                                    session.status === 'ACTIVE' ? 'bg-green-100 text-green-800' :
+                                    session.status === 'COMPLETED' ? 'bg-blue-100 text-blue-800' :
+                                    'bg-gray-100 text-gray-800'
+                                  }`}>{session.status}</span></div>
+                                  <div><strong>Category:</strong> {session.category}</div>
+                                  <div><strong>Questions:</strong> {session.questionsCount}</div>
+                                  <div><strong>Attempts:</strong> {session.attemptsCount}</div>
+                                  <div><strong>Time (DB):</strong> {session.timeSpentDb}s</div>
+                                  <div><strong>Actual Elapsed:</strong> {session.actualElapsed}s ({session.elapsedMinutes}m)</div>
+                                  <div><strong>Discrepancy:</strong> <span className={session.discrepancy > 60 ? 'text-red-600 font-semibold' : 'text-green-600'}>
+                                    {session.discrepancy}s
+                                  </span></div>
+                                  <div><strong>Started:</strong> {new Date(session.startedAt).toLocaleTimeString()}</div>
+                                </div>
+                                {session.status === 'ACTIVE' && session.discrepancy > 60 && (
+                                  <div className="mt-2 text-red-600 text-xs">
+                                    ⚠️ Time tracking issue detected!
+                                  </div>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           )}

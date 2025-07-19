@@ -33,8 +33,25 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Parse and validate request body
-    const body = await request.json()
+    // Parse and validate request body (handle both JSON and sendBeacon form data)
+    let body
+    const contentType = request.headers.get('content-type')
+    
+    if (contentType?.includes('application/json')) {
+      body = await request.json()
+    } else {
+      // Handle sendBeacon data (sent as text)
+      const text = await request.text()
+      try {
+        body = JSON.parse(text)
+      } catch (error) {
+        return NextResponse.json(
+          { error: 'Invalid request format', message: 'Could not parse request data' },
+          { status: 400 }
+        )
+      }
+    }
+    
     const validationResult = updateTimeSchema.safeParse(body)
     
     if (!validationResult.success) {

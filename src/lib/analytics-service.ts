@@ -79,10 +79,42 @@ export class AnalyticsService {
     sessionId: string,
     finalTimeSpent: number
   ): Promise<PracticeSessionData> {
+    console.log(`🎯 Starting session completion:`, {
+      sessionId,
+      finalTimeSpent
+    })
+    
     try {
-      const session = await prisma.$transaction(async (tx) => {
-        // Update session as completed
-        const updatedSession = await tx.practiceSession.update({
+      // Step 1: Fast transaction to update session status only
+      console.log(`🔄 Step 1: Updating session status for ${sessionId}`)
+      
+      const updatedSession = await prisma.$transaction(async (tx) => {
+        // Check if session exists and is active
+        const existingSession = await tx.practiceSession.findUnique({
+          where: { id: sessionId },
+          select: { id: true, status: true, userId: true, categoryId: true }
+        })
+        
+        if (!existingSession) {
+          throw new Error(`Session ${sessionId} not found`)
+        }
+        
+        if (existingSession.status !== 'ACTIVE') {
+          console.log(`⚠️ Session ${sessionId} is already ${existingSession.status}`)
+          // Return the session as-is if already completed
+          if (existingSession.status === 'COMPLETED') {
+            const completedSession = await tx.practiceSession.findUnique({
+              where: { id: sessionId }
+            })
+            return completedSession!
+          }
+          throw new Error(`Session is ${existingSession.status}, cannot complete`)
+        }
+        
+        console.log(`✅ Session ${sessionId} is ACTIVE, proceeding with completion`)
+        
+        // Update session as completed - ONLY session data, no analytics
+        const session = await tx.practiceSession.update({
           where: { id: sessionId },
           data: {
             status: 'COMPLETED',
@@ -90,24 +122,66 @@ export class AnalyticsService {
             timeSpent: finalTimeSpent,
           },
         })
-
+        
+        console.log(`✅ Session ${sessionId} marked as COMPLETED with ${finalTimeSpent}s`)
+        return session
+      }, {
+        maxWait: 3000,
+        timeout: 5000  // Much shorter timeout for critical session update
+      })
+      
+      // Step 2: Update analytics separately (outside transaction)
+      console.log(`📊 Step 2: Updating analytics for session ${sessionId}`)
+      
+      try {
         // Update user analytics
+        console.log(`📊 Updating user analytics for user ${updatedSession.userId}`)
         await this.updateUserAnalytics(updatedSession.userId, updatedSession)
 
         // Update category analytics
+        console.log(`📊 Updating category analytics for category ${updatedSession.categoryId}`)
         await this.updateCategoryAnalytics(
           updatedSession.userId,
           updatedSession.categoryId,
           updatedSession
         )
-
-        return updatedSession
+        
+        console.log(`✅ Analytics updated successfully for session ${sessionId}`)
+      } catch (analyticsError) {
+        // Analytics failure shouldn't affect session completion
+        console.error(`⚠️ Analytics update failed for session ${sessionId}, but session is still completed:`, analyticsError)
+        // We could queue this for retry later, but session is already marked complete
+      }
+      
+      console.log(`🎉 Session completion successful:`, {
+        sessionId: updatedSession.id,
+        status: updatedSession.status,
+        timeSpent: updatedSession.timeSpent
       })
 
-      return session as PracticeSessionData
+      return updatedSession as PracticeSessionData
     } catch (error) {
-      console.error('Error completing session:', error)
-      throw new Error('Failed to complete session')
+      console.error(`❌ Error completing session ${sessionId}:`, error)
+      
+      // Check if the session was actually completed despite the error
+      try {
+        const finalCheck = await prisma.practiceSession.findUnique({
+          where: { id: sessionId },
+          select: { status: true, timeSpent: true, completedAt: true }
+        })
+        
+        if (finalCheck?.status === 'COMPLETED') {
+          console.log(`✅ Session ${sessionId} was actually completed despite error`)
+          const completedSession = await prisma.practiceSession.findUnique({
+            where: { id: sessionId }
+          })
+          return completedSession as PracticeSessionData
+        }
+      } catch (checkError) {
+        console.error('Error checking session status:', checkError)
+      }
+      
+      throw new Error(`Failed to complete session: ${error instanceof Error ? error.message : 'Unknown error'}`)
     }
   }
 
@@ -117,53 +191,57 @@ export class AnalyticsService {
     session: any
   ): Promise<void> {
     try {
-      const existingAnalytics = await prisma.userAnalytics.findUnique({
-        where: { userId },
-      })
-
-      if (existingAnalytics) {
-        // Calculate new averages
-        const newTotalQuestions = existingAnalytics.totalQuestions + session.questionsCount
-        const newTotalCorrect = existingAnalytics.totalCorrect + session.correctAnswers
-        const newTotalTimeSpent = existingAnalytics.totalTimeSpent + session.timeSpent
-        const newTotalSessions = existingAnalytics.totalSessions + 1
-
-        // Calculate streak
-        const streakData = await this.calculateStreak(userId)
-
-        await prisma.userAnalytics.update({
+      // Calculate streak outside of transaction first
+      const streakData = await this.calculateStreak(userId)
+      
+      // Use a separate transaction with longer timeout for analytics
+      await prisma.$transaction(async (tx) => {
+        const existingAnalytics = await tx.userAnalytics.findUnique({
           where: { userId },
-          data: {
-            totalQuestions: newTotalQuestions,
-            totalCorrect: newTotalCorrect,
-            totalTimeSpent: newTotalTimeSpent,
-            totalSessions: newTotalSessions,
-            currentStreak: streakData.currentStreak,
-            longestStreak: Math.max(existingAnalytics.longestStreak, streakData.longestStreak),
-            lastPracticeDate: new Date(),
-            averageAccuracy: (newTotalCorrect / newTotalQuestions) * 100,
-            averageSessionLength: newTotalTimeSpent / newTotalSessions / 60, // in minutes
-          },
         })
-      } else {
-        // Create new analytics record
-        const streakData = await this.calculateStreak(userId)
-        
-        await prisma.userAnalytics.create({
-          data: {
-            userId,
-            totalQuestions: session.questionsCount,
-            totalCorrect: session.correctAnswers,
-            totalTimeSpent: session.timeSpent,
-            totalSessions: 1,
-            currentStreak: streakData.currentStreak,
-            longestStreak: streakData.longestStreak,
-            lastPracticeDate: new Date(),
-            averageAccuracy: (session.correctAnswers / session.questionsCount) * 100,
-            averageSessionLength: session.timeSpent / 60, // in minutes
-          },
-        })
-      }
+
+        if (existingAnalytics) {
+          // Calculate new averages
+          const newTotalQuestions = existingAnalytics.totalQuestions + session.questionsCount
+          const newTotalCorrect = existingAnalytics.totalCorrect + session.correctAnswers
+          const newTotalTimeSpent = existingAnalytics.totalTimeSpent + session.timeSpent
+          const newTotalSessions = existingAnalytics.totalSessions + 1
+
+          await tx.userAnalytics.update({
+            where: { userId },
+            data: {
+              totalQuestions: newTotalQuestions,
+              totalCorrect: newTotalCorrect,
+              totalTimeSpent: newTotalTimeSpent,
+              totalSessions: newTotalSessions,
+              currentStreak: streakData.currentStreak,
+              longestStreak: Math.max(existingAnalytics.longestStreak, streakData.longestStreak),
+              lastPracticeDate: new Date(),
+              averageAccuracy: (newTotalCorrect / newTotalQuestions) * 100,
+              averageSessionLength: newTotalTimeSpent / newTotalSessions / 60, // in minutes
+            },
+          })
+        } else {
+          // Create new analytics record
+          await tx.userAnalytics.create({
+            data: {
+              userId,
+              totalQuestions: session.questionsCount,
+              totalCorrect: session.correctAnswers,
+              totalTimeSpent: session.timeSpent,
+              totalSessions: 1,
+              currentStreak: streakData.currentStreak,
+              longestStreak: streakData.longestStreak,
+              lastPracticeDate: new Date(),
+              averageAccuracy: (session.correctAnswers / session.questionsCount) * 100,
+              averageSessionLength: session.timeSpent / 60, // in minutes
+            },
+          })
+        }
+      }, {
+        maxWait: 3000,
+        timeout: 5000 // Faster timeout since no complex calculations inside
+      })
     } catch (error) {
       console.error('Error updating user analytics:', error)
       throw new Error('Failed to update user analytics')
@@ -176,40 +254,45 @@ export class AnalyticsService {
     session: any
   ): Promise<void> {
     try {
-      const existingAnalytics = await prisma.categoryAnalytics.findUnique({
-        where: { userId_categoryId: { userId, categoryId } },
-      })
-
-      if (existingAnalytics) {
-        const newQuestionsAnswered = existingAnalytics.questionsAnswered + session.questionsCount
-        const newCorrectAnswers = existingAnalytics.correctAnswers + session.correctAnswers
-        const newTimeSpent = existingAnalytics.timeSpent + session.timeSpent
-
-        await prisma.categoryAnalytics.update({
+      await prisma.$transaction(async (tx) => {
+        const existingAnalytics = await tx.categoryAnalytics.findUnique({
           where: { userId_categoryId: { userId, categoryId } },
-          data: {
-            questionsAnswered: newQuestionsAnswered,
-            correctAnswers: newCorrectAnswers,
-            timeSpent: newTimeSpent,
-            accuracy: (newCorrectAnswers / newQuestionsAnswered) * 100,
-            averageResponseTime: newTimeSpent / newQuestionsAnswered * 1000, // in ms
-            lastPracticed: new Date(),
-          },
         })
-      } else {
-        await prisma.categoryAnalytics.create({
-          data: {
-            userId,
-            categoryId,
-            questionsAnswered: session.questionsCount,
-            correctAnswers: session.correctAnswers,
-            timeSpent: session.timeSpent,
-            accuracy: (session.correctAnswers / session.questionsCount) * 100,
-            averageResponseTime: session.timeSpent / session.questionsCount * 1000, // in ms
-            lastPracticed: new Date(),
-          },
-        })
-      }
+
+        if (existingAnalytics) {
+          const newQuestionsAnswered = existingAnalytics.questionsAnswered + session.questionsCount
+          const newCorrectAnswers = existingAnalytics.correctAnswers + session.correctAnswers
+          const newTimeSpent = existingAnalytics.timeSpent + session.timeSpent
+
+          await tx.categoryAnalytics.update({
+            where: { userId_categoryId: { userId, categoryId } },
+            data: {
+              questionsAnswered: newQuestionsAnswered,
+              correctAnswers: newCorrectAnswers,
+              timeSpent: newTimeSpent,
+              accuracy: (newCorrectAnswers / newQuestionsAnswered) * 100,
+              averageResponseTime: newTimeSpent / newQuestionsAnswered * 1000, // in ms
+              lastPracticed: new Date(),
+            },
+          })
+        } else {
+          await tx.categoryAnalytics.create({
+            data: {
+              userId,
+              categoryId,
+              questionsAnswered: session.questionsCount,
+              correctAnswers: session.correctAnswers,
+              timeSpent: session.timeSpent,
+              accuracy: (session.correctAnswers / session.questionsCount) * 100,
+              averageResponseTime: session.timeSpent / session.questionsCount * 1000, // in ms
+              lastPracticed: new Date(),
+            },
+          })
+        }
+      }, {
+        maxWait: 3000,
+        timeout: 5000 // Fast timeout for category analytics
+      })
     } catch (error) {
       console.error('Error updating category analytics:', error)
       throw new Error('Failed to update category analytics')

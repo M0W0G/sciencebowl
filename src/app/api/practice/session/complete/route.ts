@@ -112,11 +112,20 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    console.log(`🏁 Completing session ${sessionId} with ${finalTimeSpent}s`)
+    
     // Complete the session and update analytics
     const completedSession = await AnalyticsService.completeSession(
       sessionId,
       finalTimeSpent
     )
+    
+    console.log(`✅ Session completion service returned:`, {
+      id: completedSession.id,
+      status: completedSession.status,
+      timeSpent: completedSession.timeSpent,
+      questionsCount: completedSession.questionsCount
+    })
 
     // Calculate session statistics
     const accuracy = completedSession.questionsCount > 0 
@@ -183,12 +192,50 @@ export async function POST(request: NextRequest) {
     })
 
   } catch (error) {
-    console.error('Error completing practice session:', error)
+    console.error(`❌ Error in completion API for session ${sessionId}:`, error)
+    
+    // Check if session was actually completed despite the error
+    try {
+      const finalCheck = await prisma.practiceSession.findUnique({
+        where: { id: sessionId },
+        select: { 
+          status: true, 
+          timeSpent: true, 
+          completedAt: true,
+          questionsCount: true,
+          correctAnswers: true 
+        }
+      })
+      
+      if (finalCheck?.status === 'COMPLETED') {
+        console.log(`✅ Session ${sessionId} was completed despite API error`)
+        
+        const accuracy = finalCheck.questionsCount > 0 
+          ? (finalCheck.correctAnswers / finalCheck.questionsCount) * 100 
+          : 0
+        
+        return NextResponse.json({
+          success: true,
+          message: 'Session completed successfully (recovered from error)',
+          sessionSummary: {
+            sessionId: sessionId,
+            questionsCount: finalCheck.questionsCount,
+            correctAnswers: finalCheck.correctAnswers,
+            accuracy: Math.round(accuracy * 100) / 100,
+            timeSpent: finalCheck.timeSpent,
+            completedAt: finalCheck.completedAt,
+            recovered: true
+          }
+        })
+      }
+    } catch (checkError) {
+      console.error('Error checking final session status:', checkError)
+    }
     
     return NextResponse.json(
       { 
         error: 'Internal server error',
-        message: 'An unexpected error occurred while completing the practice session'
+        message: `Failed to complete session: ${error instanceof Error ? error.message : 'Unknown error'}`
       },
       { status: 500 }
     )

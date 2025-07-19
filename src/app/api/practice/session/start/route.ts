@@ -156,32 +156,60 @@ export async function POST(request: NextRequest) {
     }
 
     // Create practice session with transaction to prevent race conditions
-    const sessionId = await prisma.$transaction(async (tx) => {
-      // Double-check no active session exists in this transaction
-      const existingActive = await tx.practiceSession.findFirst({
+    let sessionId: string
+    
+    try {
+      sessionId = await prisma.$transaction(async (tx) => {
+        // Double-check no active session exists in this transaction
+        const existingActive = await tx.practiceSession.findFirst({
+          where: {
+            userId: user.id,
+            status: 'ACTIVE'
+          }
+        })
+        
+        if (existingActive) {
+          throw new Error('Active session already exists')
+        }
+        
+        // Create the session
+        const session = await tx.practiceSession.create({
+          data: {
+            userId: user.id,
+            categoryId,
+            sessionType,
+            configuration: configuration as any,
+            status: 'ACTIVE',
+          },
+        })
+        
+        return session.id
+      }, {
+        maxWait: 5000, // Maximum time to wait for a transaction slot
+        timeout: 10000, // Maximum time for the transaction itself
+      })
+    } catch (error: any) {
+      console.error('Transaction failed:', error)
+      
+      // Check if a session was created despite the error
+      const possibleSession = await prisma.practiceSession.findFirst({
         where: {
           userId: user.id,
-          status: 'ACTIVE'
+          categoryId,
+          status: 'ACTIVE',
+          createdAt: {
+            gte: new Date(Date.now() - 5000) // Created in last 5 seconds
+          }
         }
       })
       
-      if (existingActive) {
-        throw new Error('Active session already exists')
+      if (possibleSession) {
+        console.log('Session was created despite transaction error, returning it')
+        sessionId = possibleSession.id
+      } else {
+        throw error
       }
-      
-      // Create the session
-      const session = await tx.practiceSession.create({
-        data: {
-          userId: user.id,
-          categoryId,
-          sessionType,
-          configuration: configuration as any,
-          status: 'ACTIVE',
-        },
-      })
-      
-      return session.id
-    })
+    }
 
     // Return success response
     return NextResponse.json({
