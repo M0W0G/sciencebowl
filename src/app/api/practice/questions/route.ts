@@ -10,6 +10,7 @@ interface PracticeConfig {
   randomOrder: boolean;
   showExplanations: boolean;
   timeLimit?: number;
+  includeSubcategories?: boolean;
 }
 
 export async function POST(request: Request) {
@@ -24,9 +25,43 @@ export async function POST(request: Request) {
       );
     }
 
+    // Validate arrays are not empty
+    if (config.questionTypes.length === 0 || config.difficulties.length === 0) {
+      return NextResponse.json(
+        { error: 'Question types and difficulties cannot be empty' },
+        { status: 400 }
+      );
+    }
+
+    // Recursive function to get all descendant categories
+    const getAllDescendantIds = async (parentId: string): Promise<string[]> => {
+      const children = await prisma.category.findMany({
+        where: { parentId },
+        select: { id: true }
+      });
+      
+      const childIds = children.map(child => child.id);
+      const descendantIds = await Promise.all(
+        childIds.map(childId => getAllDescendantIds(childId))
+      );
+      
+      return [...childIds, ...descendantIds.flat()];
+    };
+
+    // Get all descendant category IDs
+    const descendantIds = await getAllDescendantIds(config.categoryId);
+    
+    // Always include subcategories if they exist OR if explicitly requested
+    let categoryIds: string[] = [config.categoryId];
+    if (config.includeSubcategories || descendantIds.length > 0) {
+      categoryIds = [config.categoryId, ...descendantIds];
+    }
+
     // Build query filters
     const whereClause: any = {
-      categoryId: config.categoryId,
+      categoryId: {
+        in: categoryIds
+      },
       questionType: {
         in: config.questionTypes
       },

@@ -5,11 +5,12 @@ interface AvailableCountRequest {
   categoryId: string;
   questionTypes: string[];
   difficulties: string[];
+  includeSubcategories?: boolean;
 }
 
 export async function POST(request: Request) {
   try {
-    const { categoryId, questionTypes, difficulties }: AvailableCountRequest = await request.json();
+    const { categoryId, questionTypes, difficulties, includeSubcategories }: AvailableCountRequest = await request.json();
     
     // Validate required fields
     if (!categoryId || !questionTypes || !difficulties) {
@@ -27,9 +28,35 @@ export async function POST(request: Request) {
       );
     }
 
+    // Recursive function to get all descendant categories
+    const getAllDescendantIds = async (parentId: string): Promise<string[]> => {
+      const children = await prisma.category.findMany({
+        where: { parentId },
+        select: { id: true }
+      });
+      
+      const childIds = children.map(child => child.id);
+      const descendantIds = await Promise.all(
+        childIds.map(childId => getAllDescendantIds(childId))
+      );
+      
+      return [...childIds, ...descendantIds.flat()];
+    };
+
+    // Get all descendant category IDs
+    const descendantIds = await getAllDescendantIds(categoryId);
+    
+    // Always include subcategories if they exist OR if explicitly requested
+    let categoryIds: string[] = [categoryId];
+    if (includeSubcategories || descendantIds.length > 0) {
+      categoryIds = [categoryId, ...descendantIds];
+    }
+
     // Build query filters
     const whereClause = {
-      categoryId,
+      categoryId: {
+        in: categoryIds
+      },
       questionType: {
         in: questionTypes as any[]
       },

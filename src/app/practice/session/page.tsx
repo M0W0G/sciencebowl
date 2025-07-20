@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, Suspense } from 'react'
+import { useState, useEffect, useRef, Suspense } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -50,6 +50,7 @@ interface PracticeSession {
     randomOrder: boolean
     showExplanations: boolean
     timeLimit?: number
+    includeSubcategories?: boolean
   }
 }
 
@@ -83,6 +84,22 @@ function PracticeSessionContent() {
   const [resumingSession, setResumingSession] = useState(false)
   const [submissionError, setSubmissionError] = useState<string | null>(null)
   const [submissionSuccess, setSubmissionSuccess] = useState(false)
+  
+  // Refs to track timeouts for cleanup
+  const successTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+  const errorTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+
+  // Cleanup timeouts on unmount
+  useEffect(() => {
+    return () => {
+      if (successTimeoutRef.current) {
+        clearTimeout(successTimeoutRef.current)
+      }
+      if (errorTimeoutRef.current) {
+        clearTimeout(errorTimeoutRef.current)
+      }
+    }
+  }, [])
 
   useEffect(() => {
     initializePracticeSession()
@@ -189,7 +206,8 @@ function PracticeSessionContent() {
         practiceMode: (searchParams.get('practiceMode') || 'flashcard') as 'flashcard' | 'timed' | 'adaptive',
         randomOrder: searchParams.get('randomOrder') === 'true',
         showExplanations: searchParams.get('showExplanations') === 'true',
-        timeLimit: searchParams.get('timeLimit') ? parseInt(searchParams.get('timeLimit')!) : undefined
+        timeLimit: searchParams.get('timeLimit') ? parseInt(searchParams.get('timeLimit')!) : undefined,
+        includeSubcategories: searchParams.get('includeSubcategories') === 'true'
       }
 
       // Start analytics session with timeout
@@ -317,6 +335,7 @@ function PracticeSessionContent() {
           questionTypes: config.questionTypes,
           difficulties: config.difficulties,
           practiceMode: sessionData.sessionType.toLowerCase(),
+          includeSubcategories: config.includeSubcategories,
           randomOrder: config.randomizeQuestions,
           showExplanations: config.showExplanations,
           timeLimit: config.timeLimit
@@ -415,7 +434,10 @@ function PracticeSessionContent() {
       } else {
         setSubmissionSuccess(true)
         // Clear success message after 2 seconds
-        setTimeout(() => setSubmissionSuccess(false), 2000)
+        if (successTimeoutRef.current) {
+          clearTimeout(successTimeoutRef.current)
+        }
+        successTimeoutRef.current = setTimeout(() => setSubmissionSuccess(false), 2000)
       }
     } catch (err) {
       console.error('Failed to record answer attempt:', err)
@@ -432,7 +454,10 @@ function PracticeSessionContent() {
     
     // Clear error after 3 seconds
     if (submissionError) {
-      setTimeout(() => setSubmissionError(null), 3000)
+      if (errorTimeoutRef.current) {
+        clearTimeout(errorTimeoutRef.current)
+      }
+      errorTimeoutRef.current = setTimeout(() => setSubmissionError(null), 3000)
     }
   }
 

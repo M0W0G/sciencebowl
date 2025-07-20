@@ -20,7 +20,6 @@ import {
 function PracticeResultsContent() {
   const searchParams = useSearchParams()
   const router = useRouter()
-  const [activeSessionError, setActiveSessionError] = useState<string | null>(null)
   
   const accuracy = parseFloat(searchParams.get('accuracy') || '0')
   const correct = parseInt(searchParams.get('correct') || '0')
@@ -28,33 +27,10 @@ function PracticeResultsContent() {
   const timeElapsed = parseInt(searchParams.get('timeElapsed') || '0')
   const sessionId = searchParams.get('sessionId')
 
-  // Safety check: Verify session is actually completed if sessionId is provided
+  // Log session ID for debugging if needed
   useEffect(() => {
     if (sessionId) {
-      const verifySessionCompletion = async () => {
-        try {
-          const response = await fetch(`/api/debug/session-status?sessionId=${sessionId}`)
-          if (response.ok) {
-            const { session } = await response.json()
-            
-            if (session && session.status === 'ACTIVE') {
-              const errorMsg = `🚨 CRITICAL ERROR: Session ${sessionId} is still ACTIVE on results page! This should be impossible.`
-              console.error(errorMsg)
-              setActiveSessionError(errorMsg)
-              
-              // This is a serious data integrity issue - log it prominently
-              console.error('Session details:', session)
-              console.error('This indicates the session completion process failed')
-            } else if (session && session.status === 'COMPLETED') {
-              console.log(`✅ Session ${sessionId} is properly COMPLETED`)
-            }
-          }
-        } catch (error) {
-          console.warn('Could not verify session status:', error)
-        }
-      }
-      
-      verifySessionCompletion()
+      console.log(`Viewing results for session: ${sessionId}`)
     }
   }, [sessionId])
 
@@ -90,23 +66,6 @@ function PracticeResultsContent() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-gray-50 py-8">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Critical Error Alert */}
-        {activeSessionError && (
-          <div className="mb-8 p-6 bg-red-100 border border-red-400 rounded-lg">
-            <div className="flex items-center gap-3">
-              <XCircle className="w-6 h-6 text-red-600" />
-              <div>
-                <h3 className="text-lg font-semibold text-red-800">Data Integrity Error</h3>
-                <p className="text-red-700 text-sm mt-1">
-                  {activeSessionError}
-                </p>
-                <p className="text-red-600 text-xs mt-2">
-                  Please report this issue. The session should have been marked as COMPLETED before reaching this results page.
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
         
         {/* Header */}
         <div className="text-center mb-8">

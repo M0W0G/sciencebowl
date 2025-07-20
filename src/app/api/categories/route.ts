@@ -56,6 +56,22 @@ export async function GET() {
       }
     });
 
+    // Calculate total question count for each category (including descendants)
+    const calculateTotalQuestionCount = (category: any): number => {
+      let total = category.questionCount; // Direct questions in this category
+      
+      if (category.children && category.children.length > 0) {
+        // Add questions from all children
+        for (const child of category.children) {
+          total += calculateTotalQuestionCount(child);
+        }
+        // Update the category's question count to include children
+        category.questionCount = total;
+      }
+      
+      return total;
+    };
+
     // Sort children by name
     const sortChildren = (categories: any[]) => {
       categories.forEach(cat => {
@@ -67,6 +83,12 @@ export async function GET() {
     };
 
     sortChildren(rootCategories);
+    
+    // Calculate total question counts after sorting
+    rootCategories.forEach(category => {
+      calculateTotalQuestionCount(category);
+    });
+    
     rootCategories.sort((a, b) => a.name.localeCompare(b.name));
 
     return NextResponse.json(rootCategories);

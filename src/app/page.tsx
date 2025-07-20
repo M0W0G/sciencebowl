@@ -1,3 +1,5 @@
+'use client'
+
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { 
@@ -66,13 +68,17 @@ export default function HomePage() {
               get AI-powered feedback, and track your progress like never before.
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Button size="lg" className="text-lg px-8 py-3">
-                Start Practicing
-                <ArrowRight className="ml-2 w-5 h-5" />
-              </Button>
-              <Button variant="outline" size="lg" className="text-lg px-8 py-3">
-                View Demo
-              </Button>
+              <Link href="/practice">
+                <Button size="lg" className="text-lg px-8 py-3 w-full sm:w-auto">
+                  Start Practicing
+                  <ArrowRight className="ml-2 w-5 h-5" />
+                </Button>
+              </Link>
+              <Link href="/practice/adaptive">
+                <Button variant="outline" size="lg" className="text-lg px-8 py-3 w-full sm:w-auto">
+                  View Demo
+                </Button>
+              </Link>
             </div>
           </div>
         </div>
@@ -158,9 +164,11 @@ export default function HomePage() {
                   Join thousands of students who have improved their Science Bowl performance 
                   with our platform.
                 </p>
-                <Button size="lg" className="w-full">
-                  Create Free Account
-                </Button>
+                <Link href="/practice">
+                  <Button size="lg" className="w-full">
+                    Create Free Account
+                  </Button>
+                </Link>
               </div>
             </div>
           </div>
@@ -178,13 +186,16 @@ export default function HomePage() {
             and performance analytics. Start practicing today!
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Button size="lg" variant="secondary" className="text-lg px-8 py-3">
-              Get Started Free
-            </Button>
+            <Link href="/practice">
+              <Button size="lg" variant="secondary" className="text-lg px-8 py-3 w-full sm:w-auto">
+                Get Started Free
+              </Button>
+            </Link>
             <Button 
               size="lg" 
               variant="outline" 
-              className="text-lg px-8 py-3 border-white text-white hover:bg-white hover:text-blue-600"
+              className="text-lg px-8 py-3 border-white text-white hover:bg-white hover:text-blue-600 w-full sm:w-auto"
+              onClick={() => window.location.href = 'mailto:support@sciencebowlprep.com?subject=Contact%20Us'}
             >
               Contact Us
             </Button>

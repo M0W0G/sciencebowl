@@ -134,10 +134,31 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    // Recursive function to get all descendant categories
+    const getAllDescendantIds = async (parentId: string): Promise<string[]> => {
+      const children = await prisma.category.findMany({
+        where: { parentId },
+        select: { id: true }
+      });
+      
+      const childIds = children.map(child => child.id);
+      const descendantIds = await Promise.all(
+        childIds.map(childId => getAllDescendantIds(childId))
+      );
+      
+      return [...childIds, ...descendantIds.flat()];
+    };
+
+    // Get all descendant category IDs and include them automatically
+    const descendantIds = await getAllDescendantIds(categoryId);
+    const categoryIds = descendantIds.length > 0 
+      ? [categoryId, ...descendantIds] 
+      : [categoryId];
+
     // Validate question availability
     const availableQuestions = await prisma.question.count({
       where: {
-        categoryId,
+        categoryId: { in: categoryIds },
         questionType: { in: configuration.questionTypes as any[] },
         difficulty: { in: configuration.difficulties as any[] },
       }

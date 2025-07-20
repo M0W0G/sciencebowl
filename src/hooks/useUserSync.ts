@@ -9,8 +9,7 @@ export function useUserSync() {
   useEffect(() => {
     // Only sync if user is logged in and not already synced
     if (user && !isLoading && !isSynced && user.sub && user.email) {
-      console.log('🔄 Starting user sync for:', user.email || user.name || 'unknown user')
-      console.log('👤 Full user object from Auth0:', JSON.stringify(user, null, 2))
+      console.log('Starting user sync for:', user.email || user.name || 'unknown user')
       
       fetch('/api/user/sync', {
         method: 'POST',
@@ -26,18 +25,18 @@ export function useUserSync() {
       })
       .then(data => {
         if (data.error) {
-          console.error('❌ User sync failed:', data.error)
+          console.error('User sync failed:', data.error)
           if (data.debug) {
-            console.error('🐛 Debug info:', data.debug)
+            console.error('Debug info:', data.debug)
           }
           setIsError(true)
         } else {
-          console.log('✅ User synced successfully:', data.user.email)
+          console.log('User synced successfully:', data.user.email)
           setIsSynced(true)
         }
       })
       .catch(error => {
-        console.error('❌ User sync network error:', error)
+        console.error('User sync network error:', error)
         setIsError(true)
       })
     }

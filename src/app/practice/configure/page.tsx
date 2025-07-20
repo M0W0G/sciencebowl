@@ -32,6 +32,7 @@ interface PracticeConfig {
   randomOrder: boolean
   showExplanations: boolean
   timeLimit?: number // in minutes
+  includeSubcategories?: boolean
 }
 
 const QUESTION_TYPES = [
@@ -224,7 +225,14 @@ function PracticeConfigContent() {
       return
     }
 
-    // Create URL with configuration
+    // Check if adaptive mode is selected
+    if (config.practiceMode === 'adaptive') {
+      // Redirect to adaptive practice page
+      router.push('/practice/adaptive')
+      return
+    }
+
+    // Create URL with configuration for regular practice
     const params = new URLSearchParams({
       categoryId: config.categoryId,
       questionCount: config.questionCount.toString(),

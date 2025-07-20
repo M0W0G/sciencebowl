@@ -23,14 +23,19 @@ interface OverviewStatsProps {
 
 export function OverviewStats({ timeRange }: OverviewStatsProps) {
   const [data, setData] = useState<any>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     const loadData = async () => {
       try {
+        setLoading(true)
+        setError(null)
         const analyticsData = await getAnalyticsData(timeRange)
         setData(analyticsData)
       } catch (error) {
         console.error('Error loading analytics data:', error)
+        setError('Failed to load analytics data')
         // Set default data if loading fails
         setData({
           overviewStats: {
@@ -43,11 +48,34 @@ export function OverviewStats({ timeRange }: OverviewStatsProps) {
             weeklyGrowth: 0
           }
         })
+      } finally {
+        setLoading(false)
       }
     }
     
     loadData()
   }, [timeRange])
+
+  if (loading) {
+    return (
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        {[...Array(4)].map((_, i) => (
+          <div key={i} className="h-32 bg-gray-200 animate-pulse rounded-lg"></div>
+        ))}
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="grid grid-cols-1 gap-4">
+        <div className="p-4 bg-red-50 border border-red-200 rounded-lg text-center">
+          <p className="text-red-600 text-sm">{error}</p>
+          <p className="text-red-500 text-xs mt-1">Showing default values</p>
+        </div>
+      </div>
+    )
+  }
 
   if (!data) return null
 
@@ -148,7 +176,10 @@ export function OverviewStats({ timeRange }: OverviewStatsProps) {
           <div className="text-2xl font-bold">{formatTime(overviewStats.totalTime)}</div>
           <div className="flex items-center pt-1">
             <span className="text-xs text-gray-500">
-              {formatTime(overviewStats.totalTime / overviewStats.totalSessions)} avg/session
+              {overviewStats.totalSessions > 0 
+                ? `${formatTime(overviewStats.totalTime / overviewStats.totalSessions)} avg/session`
+                : 'No sessions yet'
+              }
             </span>
           </div>
         </CardContent>
@@ -186,13 +217,19 @@ export function OverviewStats({ timeRange }: OverviewStatsProps) {
             <div className="flex items-center justify-between">
               <span className="text-xs md:text-sm">Questions per session</span>
               <span className="font-medium text-sm md:text-base">
-                {Math.round(overviewStats.totalQuestions / overviewStats.totalSessions)}
+                {overviewStats.totalSessions > 0 
+                  ? Math.round(overviewStats.totalQuestions / overviewStats.totalSessions)
+                  : 0
+                }
               </span>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-xs md:text-sm">Time per question</span>
               <span className="font-medium text-sm md:text-base">
-                {formatTime(overviewStats.totalTime / overviewStats.totalQuestions)}
+                {overviewStats.totalQuestions > 0 
+                  ? formatTime(overviewStats.totalTime / overviewStats.totalQuestions)
+                  : '0m'
+                }
               </span>
             </div>
             <div className="flex items-center justify-between">

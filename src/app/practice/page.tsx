@@ -14,10 +14,21 @@ interface Stats {
   difficulties: Record<string, number>;
 }
 
+interface CategoryStats {
+  questionsAnswered: number;
+  correctAnswers: number;
+  accuracy: number;
+  timeSpent: number;
+  completedSessions: number;
+  lastPracticed: string | null;
+}
+
 export default function PracticePage() {
   const router = useRouter()
   const [selectedTopic, setSelectedTopic] = useState<Topic | null>(null)
   const [stats, setStats] = useState<Stats | null>(null)
+  const [categoryStats, setCategoryStats] = useState<CategoryStats | null>(null)
+  const [categoryStatsLoading, setCategoryStatsLoading] = useState(false)
 
   useEffect(() => {
     fetchStats()
@@ -35,8 +46,30 @@ export default function PracticePage() {
     }
   }
 
+  const fetchCategoryStats = async (categoryId: string) => {
+    try {
+      setCategoryStatsLoading(true)
+      const response = await fetch(`/api/user/category-stats?categoryId=${categoryId}`)
+      if (response.ok) {
+        const data = await response.json()
+        setCategoryStats(data.stats)
+      } else {
+        setCategoryStats(null)
+      }
+    } catch (error) {
+      console.error('Failed to fetch category stats:', error)
+      setCategoryStats(null)
+    } finally {
+      setCategoryStatsLoading(false)
+    }
+  }
+
   const handleTopicSelect = (topic: Topic) => {
     setSelectedTopic(topic)
+    setCategoryStats(null)
+    if (topic.id) {
+      fetchCategoryStats(topic.id)
+    }
   }
 
   return (
@@ -91,12 +124,18 @@ export default function PracticePage() {
                     <div className="text-sm text-gray-600">Available Questions</div>
                   </div>
                   <div className="bg-green-50 rounded-lg p-4 text-center">
-                    <div className="text-2xl font-bold text-green-600">--</div>
+                    <div className="text-2xl font-bold text-green-600">
+                      {categoryStatsLoading ? '...' : 
+                       categoryStats ? `${categoryStats.accuracy.toFixed(1)}%` : '--'}
+                    </div>
                     <div className="text-sm text-gray-600">Your Accuracy</div>
                   </div>
                   <div className="bg-purple-50 rounded-lg p-4 text-center">
-                    <div className="text-2xl font-bold text-purple-600">--</div>
-                    <div className="text-sm text-gray-600">Completed</div>
+                    <div className="text-2xl font-bold text-purple-600">
+                      {categoryStatsLoading ? '...' : 
+                       categoryStats ? categoryStats.questionsAnswered : '--'}
+                    </div>
+                    <div className="text-sm text-gray-600">Questions Answered</div>
                   </div>
                 </div>
 
