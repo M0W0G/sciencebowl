@@ -17,6 +17,7 @@ import {
   Target,
   BarChart3
 } from 'lucide-react'
+import { ShortAnswerInput } from '@/components/short-answer-input'
 
 interface Question {
   id: string
@@ -40,7 +41,6 @@ interface PracticeSession {
   showAnswer: boolean
   userResponses: ('correct' | 'incorrect' | null)[]
   startTime: number
-  questionStartTime: number
   config: {
     categoryId: string
     questionCount: number
@@ -77,6 +77,8 @@ function PracticeSessionContent() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [timeElapsed, setTimeElapsed] = useState(0)
+  const [activeTimeSpent, setActiveTimeSpent] = useState(0)
+  const [questionStartTime, setQuestionStartTime] = useState<number | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [completingSession, setCompletingSession] = useState(false)
   const [activeSessionError, setActiveSessionError] = useState<any>(null)
@@ -105,15 +107,30 @@ function PracticeSessionContent() {
     initializePracticeSession()
   }, [searchParams])
 
+  // Track active time only when user is actively answering questions
   useEffect(() => {
-    if (!session) return
+    if (!session || session.showAnswer) return
 
     const interval = setInterval(() => {
       setTimeElapsed(Date.now() - session.startTime)
+      
+      // Track active time for the current question
+      if (questionStartTime) {
+        const currentQuestionTime = Date.now() - questionStartTime
+        // Update active time (this will be cumulative across all questions)
+      }
     }, 1000)
 
     return () => clearInterval(interval)
-  }, [session])
+  }, [session, questionStartTime])
+
+  // Start timing when a new question is shown or session is first created
+  useEffect(() => {
+    if (session && !session.showAnswer) {
+      console.log('Starting timer for question', session.currentIndex)
+      setQuestionStartTime(Date.now())
+    }
+  }, [session?.currentIndex, session?.showAnswer, session?.sessionId])
 
   // Periodically update session time on server for accuracy
   useEffect(() => {
@@ -288,7 +305,6 @@ function PracticeSessionContent() {
         showAnswer: false,
         userResponses: new Array(questions.length).fill(null),
         startTime: sessionStartTime,
-        questionStartTime: Date.now(),
         config
       })
     } catch (err) {
@@ -374,7 +390,6 @@ function PracticeSessionContent() {
         showAnswer: false,
         userResponses,
         startTime: sessionStartTime,
-        questionStartTime: Date.now(),
         config: {
           categoryId: sessionData.categoryId,
           questionCount: config.questionCount,
@@ -397,7 +412,11 @@ function PracticeSessionContent() {
     setSession(prev => ({ ...prev!, showAnswer: true }))
   }
 
-  const handleUserResponse = async (response: 'correct' | 'incorrect') => {
+  const handleUserResponse = async (response: 'correct' | 'incorrect' | boolean) => {
+    // Normalize boolean responses to strings
+    const normalizedResponse = typeof response === 'boolean' 
+      ? (response ? 'correct' : 'incorrect') 
+      : response
     if (!session || submitting) return
     
     setSubmitting(true)
@@ -405,10 +424,22 @@ function PracticeSessionContent() {
     setSubmissionSuccess(false)
     
     const newResponses = [...session.userResponses]
-    newResponses[session.currentIndex] = response
+    newResponses[session.currentIndex] = normalizedResponse
     
-    // Calculate response time
-    const responseTime = Date.now() - session.questionStartTime
+    // Calculate response time for this question
+    const responseTime = questionStartTime ? Date.now() - questionStartTime : 0
+    
+    // Add this question's time to active time spent
+    if (questionStartTime) {
+      console.log(`Adding ${responseTime}ms to active time. Previous: ${activeTimeSpent}ms`)
+      setActiveTimeSpent(prev => {
+        const newTotal = prev + responseTime
+        console.log(`New active time total: ${newTotal}ms`)
+        return newTotal
+      })
+    } else {
+      console.log('Warning: questionStartTime is null, not tracking time for this response')
+    }
     const currentQuestion = session.questions[session.currentIndex]
     
     try {
@@ -421,8 +452,8 @@ function PracticeSessionContent() {
         body: JSON.stringify({
           sessionId: session.sessionId,
           questionId: currentQuestion.id,
-          submittedAnswer: response === 'correct' ? 'self-reported-correct' : 'self-reported-incorrect',
-          isCorrect: response === 'correct',
+          submittedAnswer: normalizedResponse === 'correct' ? 'self-reported-correct' : 'self-reported-incorrect',
+          isCorrect: normalizedResponse === 'correct',
           responseTime: responseTime
         }),
       })
@@ -469,7 +500,6 @@ function PracticeSessionContent() {
         ...prev!,
         currentIndex: prev!.currentIndex + 1,
         showAnswer: false,
-        questionStartTime: Date.now() // Reset question start time
       }))
     } else {
       // Session complete
@@ -485,7 +515,6 @@ function PracticeSessionContent() {
         ...prev!,
         currentIndex: prev!.currentIndex - 1,
         showAnswer: false,
-        questionStartTime: Date.now() // Reset question start time
       }))
     }
   }
@@ -494,6 +523,7 @@ function PracticeSessionContent() {
     if (!session || completingSession) return
     
     setCompletingSession(true)
+    
     setSubmissionError(null)
     
     try {
@@ -502,16 +532,32 @@ function PracticeSessionContent() {
       const totalAnswered = session.userResponses.filter(r => r !== null).length
       const accuracy = totalAnswered > 0 ? (correctCount / totalAnswered) * 100 : 0
       
-      // Use timeElapsed state instead of recalculating for accuracy
-      const finalTimeSpent = Math.floor(timeElapsed / 1000) // in seconds
+      // Calculate total active time including any remaining time from current question
+      let totalActiveTime = activeTimeSpent
+      if (questionStartTime && !session.showAnswer) {
+        const remainingTime = Date.now() - questionStartTime
+        console.log(`Adding remaining time for current question: ${remainingTime}ms`)
+        totalActiveTime += remainingTime
+      }
+      
+      // Use total active time instead of state for accuracy
+      const finalTimeSpent = Math.floor(totalActiveTime / 1000) // in seconds
       
       console.log(`🏁 Completing session:`, {
         sessionId: session.sessionId,
-        timeElapsed: timeElapsed,
-        finalTimeSpent: finalTimeSpent,
+        activeTimeSpentMs: activeTimeSpent,
+        totalActiveTimeMs: totalActiveTime,
+        finalTimeSpentSeconds: finalTimeSpent,
         questionsAnswered: totalAnswered,
         correctAnswers: correctCount
       })
+      
+      if (finalTimeSpent === 0) {
+        console.error('❌ WARNING: Final time spent is 0 seconds!')
+        console.error('Active time spent (ms):', activeTimeSpent)
+        console.error('Total active time (ms):', totalActiveTime)
+        console.error('This suggests time tracking is not working properly')
+      }
       
       // Complete the session in analytics
       const response = await fetch('/api/practice/session/complete', {
@@ -562,7 +608,12 @@ function PracticeSessionContent() {
       const correctCount = session.userResponses.filter(r => r === 'correct').length
       const totalAnswered = session.userResponses.filter(r => r !== null).length
       const accuracy = totalAnswered > 0 ? (correctCount / totalAnswered) * 100 : 0
-      const finalTimeSpent = Math.floor(timeElapsed / 1000)
+      // Calculate total active time for fallback
+      let totalActiveTime = activeTimeSpent
+      if (questionStartTime && !session.showAnswer) {
+        totalActiveTime += Date.now() - questionStartTime
+      }
+      const finalTimeSpent = Math.floor(totalActiveTime / 1000)
       
       // Navigate to results page with local data as fallback after delay
       setTimeout(() => {
@@ -828,70 +879,88 @@ function PracticeSessionContent() {
 
               {/* Answer Section */}
               <div className="space-y-4">
-                {session.showAnswer ? (
-                  <div className="bg-green-50 border border-green-200 p-4 rounded-lg">
-                    <div className="flex items-center gap-2 mb-2">
-                      <CheckCircle className="w-5 h-5 text-green-600" />
-                      <span className="font-semibold text-green-800">Answer:</span>
-                    </div>
-                    <p className="text-green-700 text-lg">{currentQuestion.answer}</p>
-                  </div>
+                {/* Debug info */}
+                <div className="text-xs text-gray-500">
+                  Question Type: {currentQuestion.questionType}
+                </div>
+                {(currentQuestion.questionType === 'SHORT_ANSWER' || session.config.questionTypes.includes('SHORT_ANSWER')) ? (
+                  /* Short Answer with Auto-grading */
+                  <ShortAnswerInput
+                    correctAnswer={currentQuestion.answer}
+                    onResponse={handleUserResponse}
+                    disabled={submitting}
+                    hasResponded={session.userResponses[session.currentIndex] !== null}
+                    userResponse={session.userResponses[session.currentIndex]}
+                  />
                 ) : (
-                  <Button 
-                    onClick={handleShowAnswer}
-                    className="w-full"
-                    size="lg"
-                  >
-                    <Eye className="w-5 h-5 mr-2" />
-                    Show Answer
-                  </Button>
-                )}
+                  /* Traditional Show Answer for other question types */
+                  <>
+                    {session.showAnswer ? (
+                      <div className="bg-green-50 border border-green-200 p-4 rounded-lg">
+                        <div className="flex items-center gap-2 mb-2">
+                          <CheckCircle className="w-5 h-5 text-green-600" />
+                          <span className="font-semibold text-green-800">Answer:</span>
+                        </div>
+                        <p className="text-green-700 text-lg">{currentQuestion.answer}</p>
+                      </div>
+                    ) : (
+                      <Button 
+                        onClick={handleShowAnswer}
+                        className="w-full"
+                        size="lg"
+                      >
+                        <Eye className="w-5 h-5 mr-2" />
+                        Show Answer
+                      </Button>
+                    )}
 
-                {/* User Response Buttons */}
-                {session.showAnswer && (
-                  <div className="space-y-3">
-                    <div className="flex gap-4 justify-center">
-                      <Button
-                        variant={session.userResponses[session.currentIndex] === 'correct' ? 'default' : 'outline'}
-                        onClick={() => handleUserResponse('correct')}
-                        disabled={submitting || session.userResponses[session.currentIndex] !== null}
-                        className="flex items-center gap-2"
-                      >
-                        {submitting ? (
-                          <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                        ) : (
-                          <CheckCircle className="w-5 h-5" />
+                    {/* User Response Buttons */}
+                    {session.showAnswer && (
+                      <div className="space-y-3">
+                        <div className="flex gap-4 justify-center">
+                          <Button
+                            variant={session.userResponses[session.currentIndex] === 'correct' ? 'default' : 'outline'}
+                            onClick={() => handleUserResponse('correct')}
+                            disabled={submitting || session.userResponses[session.currentIndex] !== null}
+                            className="flex items-center gap-2"
+                          >
+                            {submitting ? (
+                              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                            ) : (
+                              <CheckCircle className="w-5 h-5" />
+                            )}
+                            I got it right
+                          </Button>
+                          <Button
+                            variant={session.userResponses[session.currentIndex] === 'incorrect' ? 'destructive' : 'outline'}
+                            onClick={() => handleUserResponse('incorrect')}
+                            disabled={submitting || session.userResponses[session.currentIndex] !== null}
+                            className="flex items-center gap-2"
+                          >
+                            {submitting ? (
+                              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-current"></div>
+                            ) : (
+                              <XCircle className="w-5 h-5" />
+                            )}
+                            I got it wrong
+                          </Button>
+                        </div>
+                        
+                        {/* Submission Feedback Messages */}
+                        {submissionError && (
+                          <div className="bg-orange-100 border border-orange-200 rounded-lg p-3 text-sm text-orange-800 text-center">
+                            {submissionError}
+                          </div>
                         )}
-                        I got it right
-                      </Button>
-                      <Button
-                        variant={session.userResponses[session.currentIndex] === 'incorrect' ? 'destructive' : 'outline'}
-                        onClick={() => handleUserResponse('incorrect')}
-                        disabled={submitting || session.userResponses[session.currentIndex] !== null}
-                        className="flex items-center gap-2"
-                      >
-                        {submitting ? (
-                          <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-current"></div>
-                        ) : (
-                          <XCircle className="w-5 h-5" />
+                        
+                        {submissionSuccess && (
+                          <div className="bg-green-100 border border-green-200 rounded-lg p-3 text-sm text-green-800 text-center">
+                            Response recorded successfully!
+                          </div>
                         )}
-                        I got it wrong
-                      </Button>
-                    </div>
-                    
-                    {/* Submission Feedback Messages */}
-                    {submissionError && (
-                      <div className="bg-orange-100 border border-orange-200 rounded-lg p-3 text-sm text-orange-800 text-center">
-                        {submissionError}
                       </div>
                     )}
-                    
-                    {submissionSuccess && (
-                      <div className="bg-green-100 border border-green-200 rounded-lg p-3 text-sm text-green-800 text-center">
-                        Response recorded successfully!
-                      </div>
-                    )}
-                  </div>
+                  </>
                 )}
                 
                 {/* Session Completion Error */}

@@ -37,8 +37,6 @@ interface PracticeConfig {
 
 const QUESTION_TYPES = [
   { value: 'TOSSUP', label: 'Toss-up Questions', description: 'Single answer questions' },
-  { value: 'BONUS', label: 'Bonus Questions', description: 'Multi-part questions' },
-  { value: 'MULTIPLE_CHOICE', label: 'Multiple Choice', description: 'A, B, C, D format' },
   { value: 'SHORT_ANSWER', label: 'Short Answer', description: 'Brief written responses' }
 ]
 
@@ -404,6 +402,21 @@ function PracticeConfigContent() {
                   )}
                 </div>
 
+                {/* Random Question Order */}
+                <div className="flex items-center justify-between">
+                  <div>
+                    <Label htmlFor="randomOrder">Random Question Order</Label>
+                    <p className="text-sm text-gray-600">Shuffle questions for varied practice</p>
+                  </div>
+                  <Checkbox
+                    id="randomOrder"
+                    checked={config.randomOrder}
+                    onCheckedChange={(checked) => 
+                      setConfig(prev => ({ ...prev, randomOrder: checked as boolean }))
+                    }
+                  />
+                </div>
+
                 {/* Difficulty Levels */}
                 <div>
                   <Label className="text-base font-medium">Difficulty Levels</Label>
@@ -470,40 +483,12 @@ function PracticeConfigContent() {
             </Card>
 
             {/* Additional Options */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Additional Options</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <Label htmlFor="randomOrder">Random Question Order</Label>
-                    <p className="text-sm text-gray-600">Shuffle questions for varied practice</p>
-                  </div>
-                  <Checkbox
-                    id="randomOrder"
-                    checked={config.randomOrder}
-                    onCheckedChange={(checked) => 
-                      setConfig(prev => ({ ...prev, randomOrder: checked as boolean }))
-                    }
-                  />
-                </div>
-
-                <div className="flex items-center justify-between">
-                  <div>
-                    <Label htmlFor="showExplanations">Show Explanations</Label>
-                    <p className="text-sm text-gray-600">Display detailed feedback after answers</p>
-                  </div>
-                  <Checkbox
-                    id="showExplanations"
-                    checked={config.showExplanations}
-                    onCheckedChange={(checked) => 
-                      setConfig(prev => ({ ...prev, showExplanations: checked as boolean }))
-                    }
-                  />
-                </div>
-
-                {config.practiceMode === 'timed' && (
+            {config.practiceMode === 'timed' && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Time Limit</CardTitle>
+                </CardHeader>
+                <CardContent>
                   <div>
                     <Label htmlFor="timeLimit">Time Limit (minutes)</Label>
                     <Input
@@ -531,9 +516,9 @@ function PracticeConfigContent() {
                       className="mt-2 w-32"
                     />
                   </div>
-                )}
-              </CardContent>
-            </Card>
+                </CardContent>
+              </Card>
+            )}
           </div>
 
           {/* Configuration Summary */}
@@ -599,12 +584,6 @@ function PracticeConfigContent() {
                     <span>Random Order</span>
                     <span className={config.randomOrder ? 'text-green-600' : 'text-gray-400'}>
                       {config.randomOrder ? 'On' : 'Off'}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between text-sm">
-                    <span>Explanations</span>
-                    <span className={config.showExplanations ? 'text-green-600' : 'text-gray-400'}>
-                      {config.showExplanations ? 'On' : 'Off'}
                     </span>
                   </div>
                 </div>

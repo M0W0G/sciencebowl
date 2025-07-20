@@ -10,7 +10,10 @@ import {
   Target, 
   Award,
   ArrowRight,
-  CheckCircle
+  CheckCircle,
+  BarChart3,
+  Play,
+  Zap
 } from 'lucide-react'
 
 export default function HomePage() {
@@ -64,19 +67,20 @@ export default function HomePage() {
               <span className="text-blue-600 block">Competition</span>
             </h1>
             <p className="text-xl text-gray-600 mb-8 max-w-3xl mx-auto">
-              The most comprehensive platform for Science Bowl preparation. Practice with thousands of questions, 
-              get AI-powered feedback, and track your progress like never before.
+              The most comprehensive platform for Science Bowl preparation. Choose your practice mode: 
+              traditional topic-based practice or AI-powered adaptive learning.
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <Link href="/practice">
                 <Button size="lg" className="text-lg px-8 py-3 w-full sm:w-auto">
-                  Start Practicing
-                  <ArrowRight className="ml-2 w-5 h-5" />
+                  Regular Practice
+                  <Play className="ml-2 w-5 h-5" />
                 </Button>
               </Link>
               <Link href="/practice/adaptive">
-                <Button variant="outline" size="lg" className="text-lg px-8 py-3 w-full sm:w-auto">
-                  View Demo
+                <Button size="lg" className="text-lg px-8 py-3 w-full sm:w-auto bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white">
+                  <Zap className="mr-2 w-5 h-5" />
+                  AI Adaptive Practice
                 </Button>
               </Link>
             </div>
@@ -100,8 +104,103 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Features Section */}
+      {/* Practice Modes Section */}
       <section className="py-20 bg-gray-50">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center mb-16">
+            <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
+              Choose Your Practice Mode
+            </h2>
+            <p className="text-xl text-gray-600 max-w-2xl mx-auto">
+              Whether you prefer traditional topic-based study or cutting-edge AI adaptation, 
+              we have the perfect approach for your learning style.
+            </p>
+          </div>
+          <div className="grid lg:grid-cols-2 gap-8">
+            {/* Regular Practice */}
+            <div className="bg-white p-8 rounded-2xl shadow-sm hover:shadow-md transition-shadow duration-300">
+              <div className="flex items-center mb-6">
+                <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center mr-4">
+                  <BookOpen className="w-6 h-6 text-blue-600" />
+                </div>
+                <h3 className="text-2xl font-bold text-gray-900">Regular Practice</h3>
+              </div>
+              <p className="text-gray-600 mb-6">
+                Traditional topic-based practice with full control over your study session. 
+                Perfect for focused preparation on specific subjects or difficulty levels.
+              </p>
+              <div className="space-y-3 mb-8">
+                <div className="flex items-center text-gray-700">
+                  <CheckCircle className="w-5 h-5 text-green-500 mr-3" />
+                  Browse by topic and subtopic
+                </div>
+                <div className="flex items-center text-gray-700">
+                  <CheckCircle className="w-5 h-5 text-green-500 mr-3" />
+                  Select question types and difficulty
+                </div>
+                <div className="flex items-center text-gray-700">
+                  <CheckCircle className="w-5 h-5 text-green-500 mr-3" />
+                  Flashcard, timed, or custom modes
+                </div>
+                <div className="flex items-center text-gray-700">
+                  <CheckCircle className="w-5 h-5 text-green-500 mr-3" />
+                  Practice entire subject areas at once
+                </div>
+              </div>
+              <Link href="/practice">
+                <Button className="w-full" size="lg">
+                  <Play className="mr-2 w-5 h-5" />
+                  Start Regular Practice
+                </Button>
+              </Link>
+            </div>
+
+            {/* Adaptive Practice */}
+            <div className="bg-gradient-to-br from-blue-50 to-purple-50 p-8 rounded-2xl shadow-sm hover:shadow-md transition-shadow duration-300 border-2 border-blue-200">
+              <div className="flex items-center mb-6">
+                <div className="w-12 h-12 bg-gradient-to-r from-blue-500 to-purple-500 rounded-lg flex items-center justify-center mr-4">
+                  <BarChart3 className="w-6 h-6 text-white" />
+                </div>
+                <div>
+                  <h3 className="text-2xl font-bold text-gray-900">AI Adaptive Practice</h3>
+                  <span className="text-sm bg-blue-100 text-blue-800 px-2 py-1 rounded-full">Recommended</span>
+                </div>
+              </div>
+              <p className="text-gray-600 mb-6">
+                Powered by Item Response Theory (IRT), our AI system automatically adjusts question difficulty 
+                based on your performance and optimizes your learning path.
+              </p>
+              <div className="space-y-3 mb-8">
+                <div className="flex items-center text-gray-700">
+                  <CheckCircle className="w-5 h-5 text-green-500 mr-3" />
+                  AI-powered question selection
+                </div>
+                <div className="flex items-center text-gray-700">
+                  <CheckCircle className="w-5 h-5 text-green-500 mr-3" />
+                  Automatic difficulty adjustment
+                </div>
+                <div className="flex items-center text-gray-700">
+                  <CheckCircle className="w-5 h-5 text-green-500 mr-3" />
+                  Personalized learning analytics
+                </div>
+                <div className="flex items-center text-gray-700">
+                  <CheckCircle className="w-5 h-5 text-green-500 mr-3" />
+                  Focus on weak areas automatically
+                </div>
+              </div>
+              <Link href="/practice/adaptive">
+                <Button className="w-full bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700" size="lg">
+                  <Zap className="mr-2 w-5 h-5" />
+                  Try Adaptive Practice
+                </Button>
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Features Section */}
+      <section className="py-20 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-16">
             <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
@@ -188,17 +287,15 @@ export default function HomePage() {
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link href="/practice">
               <Button size="lg" variant="secondary" className="text-lg px-8 py-3 w-full sm:w-auto">
-                Get Started Free
+                Regular Practice
               </Button>
             </Link>
-            <Button 
-              size="lg" 
-              variant="outline" 
-              className="text-lg px-8 py-3 border-white text-white hover:bg-white hover:text-blue-600 w-full sm:w-auto"
-              onClick={() => window.location.href = 'mailto:support@sciencebowlprep.com?subject=Contact%20Us'}
-            >
-              Contact Us
-            </Button>
+            <Link href="/practice/adaptive">
+              <Button size="lg" className="text-lg px-8 py-3 w-full sm:w-auto bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white border-2 border-transparent">
+                <Zap className="mr-2 w-5 h-5" />
+                AI Adaptive Practice
+              </Button>
+            </Link>
           </div>
         </div>
       </section>

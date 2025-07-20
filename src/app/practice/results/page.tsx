@@ -116,7 +116,7 @@ function PracticeResultsContent() {
               <Clock className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{formatTime(timeElapsed)}</div>
+              <div className="text-2xl font-bold">{formatTime(timeElapsed * 1000)}</div>
               <p className="text-xs text-muted-foreground">
                 Total time
               </p>
@@ -131,7 +131,7 @@ function PracticeResultsContent() {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">
-                {total > 0 ? formatTime(Math.floor(timeElapsed / total)) : '0:00'}
+                {total > 0 ? formatTime(Math.floor(timeElapsed / total) * 1000) : '0:00'}
               </div>
               <p className="text-xs text-muted-foreground">
                 Per question
@@ -183,7 +183,7 @@ function PracticeResultsContent() {
                 </div>
                 <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
                   <span className="text-sm font-medium">Session Duration</span>
-                  <Badge variant="outline">{formatTime(timeElapsed)}</Badge>
+                  <Badge variant="outline">{formatTime(timeElapsed * 1000)}</Badge>
                 </div>
               </div>
             </div>

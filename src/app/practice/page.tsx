@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { TopicNavigation } from '@/components/topic-navigation'
 import { type Topic } from '@/types/categories'
-import { BookOpen, Play, BarChart } from 'lucide-react'
+import { BookOpen, Play, BarChart, BarChart3 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
 interface Stats {
@@ -14,21 +14,11 @@ interface Stats {
   difficulties: Record<string, number>;
 }
 
-interface CategoryStats {
-  questionsAnswered: number;
-  correctAnswers: number;
-  accuracy: number;
-  timeSpent: number;
-  completedSessions: number;
-  lastPracticed: string | null;
-}
 
 export default function PracticePage() {
   const router = useRouter()
   const [selectedTopic, setSelectedTopic] = useState<Topic | null>(null)
   const [stats, setStats] = useState<Stats | null>(null)
-  const [categoryStats, setCategoryStats] = useState<CategoryStats | null>(null)
-  const [categoryStatsLoading, setCategoryStatsLoading] = useState(false)
 
   useEffect(() => {
     fetchStats()
@@ -46,30 +36,8 @@ export default function PracticePage() {
     }
   }
 
-  const fetchCategoryStats = async (categoryId: string) => {
-    try {
-      setCategoryStatsLoading(true)
-      const response = await fetch(`/api/user/category-stats?categoryId=${categoryId}`)
-      if (response.ok) {
-        const data = await response.json()
-        setCategoryStats(data.stats)
-      } else {
-        setCategoryStats(null)
-      }
-    } catch (error) {
-      console.error('Failed to fetch category stats:', error)
-      setCategoryStats(null)
-    } finally {
-      setCategoryStatsLoading(false)
-    }
-  }
-
   const handleTopicSelect = (topic: Topic) => {
     setSelectedTopic(topic)
-    setCategoryStats(null)
-    if (topic.id) {
-      fetchCategoryStats(topic.id)
-    }
   }
 
   return (
@@ -101,9 +69,19 @@ export default function PracticePage() {
               <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
                 {/* Selected Topic Header */}
                 <div className="mb-6">
-                  <div className="flex items-center space-x-2 mb-2">
-                    <BookOpen className="w-5 h-5 text-blue-600" />
-                    <span className="text-sm font-medium text-blue-600">Selected Topic</span>
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center space-x-2">
+                      <BookOpen className="w-5 h-5 text-blue-600" />
+                      <span className="text-sm font-medium text-blue-600">Selected Topic</span>
+                    </div>
+                    <Button
+                      size="sm"
+                      onClick={() => router.push('/practice/adaptive')}
+                      className="flex items-center space-x-2 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white"
+                    >
+                      <BarChart3 className="w-4 h-4" />
+                      <span>Try Adaptive Practice</span>
+                    </Button>
                   </div>
                   <h2 className="text-2xl font-bold text-gray-900 mb-2">
                     {selectedTopic.name}
@@ -116,26 +94,12 @@ export default function PracticePage() {
                 </div>
 
                 {/* Topic Stats */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-                  <div className="bg-blue-50 rounded-lg p-4 text-center">
+                <div className="mb-6">
+                  <div className="bg-blue-50 rounded-lg p-4 text-center inline-block">
                     <div className="text-2xl font-bold text-blue-600">
                       {selectedTopic.questionCount || 0}
                     </div>
                     <div className="text-sm text-gray-600">Available Questions</div>
-                  </div>
-                  <div className="bg-green-50 rounded-lg p-4 text-center">
-                    <div className="text-2xl font-bold text-green-600">
-                      {categoryStatsLoading ? '...' : 
-                       categoryStats ? `${categoryStats.accuracy.toFixed(1)}%` : '--'}
-                    </div>
-                    <div className="text-sm text-gray-600">Your Accuracy</div>
-                  </div>
-                  <div className="bg-purple-50 rounded-lg p-4 text-center">
-                    <div className="text-2xl font-bold text-purple-600">
-                      {categoryStatsLoading ? '...' : 
-                       categoryStats ? categoryStats.questionsAnswered : '--'}
-                    </div>
-                    <div className="text-sm text-gray-600">Questions Answered</div>
                   </div>
                 </div>
 
@@ -162,41 +126,23 @@ export default function PracticePage() {
 
                 {/* Practice Options */}
                 <div className="space-y-4">
-                  <h3 className="text-lg font-semibold text-gray-900">Practice Modes</h3>
+                  <h3 className="text-lg font-semibold text-gray-900">Start Practice</h3>
                   
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="border border-gray-200 rounded-lg p-4 hover:border-blue-300 hover:bg-blue-50 transition-colors duration-200">
-                      <div className="flex items-center space-x-3 mb-3">
-                        <Play className="w-5 h-5 text-blue-600" />
-                        <h4 className="font-semibold text-gray-900">Quick Practice</h4>
-                      </div>
-                      <p className="text-sm text-gray-600 mb-4">
-                        Jump right into practicing with random questions from this topic.
-                      </p>
-                      <Button 
-                        className="w-full"
-                        onClick={() => router.push(`/practice/configure?categoryId=${selectedTopic.id}`)}
-                      >
-                        Start Practice
-                      </Button>
+                  <div className="border border-gray-200 rounded-lg p-6 hover:border-blue-300 hover:bg-blue-50 transition-colors duration-200">
+                    <div className="flex items-center space-x-3 mb-3">
+                      <Play className="w-5 h-5 text-blue-600" />
+                      <h4 className="font-semibold text-gray-900">Practice this Topic</h4>
                     </div>
-
-                    <div className="border border-gray-200 rounded-lg p-4 hover:border-blue-300 hover:bg-blue-50 transition-colors duration-200">
-                      <div className="flex items-center space-x-3 mb-3">
-                        <BarChart className="w-5 h-5 text-green-600" />
-                        <h4 className="font-semibold text-gray-900">Adaptive Practice</h4>
-                      </div>
-                      <p className="text-sm text-gray-600 mb-4">
-                        AI-powered practice that adapts to your skill level and focuses on weak areas.
-                      </p>
-                      <Button 
-                        variant="outline" 
-                        className="w-full"
-                        onClick={() => router.push(`/practice/adaptive`)}
-                      >
-                        Start Adaptive
-                      </Button>
-                    </div>
+                    <p className="text-sm text-gray-600 mb-4">
+                      Configure your practice session with custom question types, difficulty levels, and practice modes.
+                    </p>
+                    <Button 
+                      className="w-full"
+                      size="lg"
+                      onClick={() => router.push(`/practice/configure?categoryId=${selectedTopic.id}`)}
+                    >
+                      Configure & Start Practice
+                    </Button>
                   </div>
                 </div>
               </div>
