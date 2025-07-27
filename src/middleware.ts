@@ -1,20 +1,51 @@
-import { withMiddlewareAuthRequired } from '@auth0/nextjs-auth0/edge'
+import { NextResponse } from 'next/server'
+import type { NextRequest } from 'next/server'
 
-// Keep middleware disabled for now until auth is stable
-// export default withMiddlewareAuthRequired()
+export function middleware(request: NextRequest) {
+  // Get response
+  const response = NextResponse.next()
 
-// Temporary middleware that allows access to all routes
-export default function middleware() {
-  // Allow all requests to pass through for now
-  return
+  // Add security headers
+  response.headers.set('X-Content-Type-Options', 'nosniff')
+  response.headers.set('X-Frame-Options', 'DENY')
+  response.headers.set('X-XSS-Protection', '1; mode=block')
+  response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
+  response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
+  
+  // Content Security Policy
+  const csp = [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline' 'unsafe-eval'", // Next.js requires unsafe-inline and unsafe-eval
+    "style-src 'self' 'unsafe-inline'", // Tailwind requires unsafe-inline
+    "img-src 'self' data: https://media.licdn.com https://upload.wikimedia.org https://www.med.unc.edu",
+    "font-src 'self'",
+    "connect-src 'self' https://dev-wa6xszr1wknb820f.us.auth0.com https://api.openai.com",
+    "frame-src 'none'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'"
+  ].join('; ')
+  
+  response.headers.set('Content-Security-Policy', csp)
+
+  // HSTS for HTTPS
+  if (request.nextUrl.protocol === 'https:') {
+    response.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload')
+  }
+
+  return response
 }
 
 export const config = {
   matcher: [
-    '/dashboard/:path*',
-    // '/practice/:path*',  // Keep disabled
-    '/analytics/:path*',
-    '/teams/:path*',
-    '/api/protected/:path*'
-  ]
+    /*
+     * Match all request paths except for the ones starting with:
+     * - api (API routes)
+     * - _next/static (static files)
+     * - _next/image (image optimization files)
+     * - favicon.ico (favicon file)
+     */
+    '/((?!api|_next/static|_next/image|favicon.ico).*)',
+  ],
 }

@@ -59,20 +59,26 @@ export async function GET(request: NextRequest) {
       orderBy: { joinedAt: 'desc' }
     })
 
-    const teams = teamMemberships.map(membership => ({
-      id: membership.team.id,
-      name: membership.team.name,
-      description: membership.team.description,
-      teamType: membership.team.teamType,
-      inviteCode: membership.team.inviteCode,
-      isPublic: membership.team.isPublic,
-      createdAt: membership.team.createdAt,
-      creator: membership.team.creator,
-      memberCount: membership.team._count.members,
-      assignmentCount: membership.team._count.assignments,
-      userRole: membership.role,
-      joinedAt: membership.joinedAt
-    }))
+    const teams = teamMemberships.map(membership => {
+      // Only show invite code to team owners, teachers, and admins
+      const canSeeInviteCode = [TeamMemberRole.OWNER, TeamMemberRole.TEACHER, TeamMemberRole.ADMIN]
+        .includes(membership.role)
+      
+      return {
+        id: membership.team.id,
+        name: membership.team.name,
+        description: membership.team.description,
+        teamType: membership.team.teamType,
+        inviteCode: canSeeInviteCode ? membership.team.inviteCode : undefined,
+        isPublic: membership.team.isPublic,
+        createdAt: membership.team.createdAt,
+        creator: membership.team.creator,
+        memberCount: membership.team._count.members,
+        assignmentCount: membership.team._count.assignments,
+        userRole: membership.role,
+        joinedAt: membership.joinedAt
+      }
+    })
 
     return NextResponse.json({
       success: true,
