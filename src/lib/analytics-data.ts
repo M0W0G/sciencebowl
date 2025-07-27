@@ -112,7 +112,7 @@ function generateDummyData(): {
       questionsAnswered: totalQuestions,
       timeSpent: totalTime,
       avgTimePerQuestion: totalQuestions > 0 ? totalTime / totalQuestions : 0,
-      improvement: (Math.random() - 0.5) * 20 // Random improvement percentage
+      improvement: 0 // Will be calculated based on session history
     }
   })
 
@@ -136,6 +136,31 @@ function generateDummyData(): {
     }
   }
 
+  // Calculate actual weekly growth based on session data
+  const calculateWeeklyGrowth = () => {
+    if (sessions.length < 2) return 0
+    
+    const oneWeekAgo = new Date()
+    oneWeekAgo.setDate(oneWeekAgo.getDate() - 7)
+    const twoWeeksAgo = new Date()
+    twoWeeksAgo.setDate(twoWeeksAgo.getDate() - 14)
+    
+    const thisWeekSessions = sessions.filter(s => new Date(s.date) >= oneWeekAgo)
+    const lastWeekSessions = sessions.filter(s => {
+      const date = new Date(s.date)
+      return date >= twoWeeksAgo && date < oneWeekAgo
+    })
+    
+    if (lastWeekSessions.length === 0) return 0
+    
+    const thisWeekAccuracy = thisWeekSessions.length > 0 
+      ? thisWeekSessions.reduce((sum, s) => sum + (s.correctAnswers / s.questionsAnswered), 0) / thisWeekSessions.length
+      : 0
+    const lastWeekAccuracy = lastWeekSessions.reduce((sum, s) => sum + (s.correctAnswers / s.questionsAnswered), 0) / lastWeekSessions.length
+    
+    return lastWeekAccuracy > 0 ? ((thisWeekAccuracy - lastWeekAccuracy) / lastWeekAccuracy) * 100 : 0
+  }
+
   const overviewStats: OverviewStats = {
     totalQuestions,
     totalTime,
@@ -143,7 +168,7 @@ function generateDummyData(): {
     currentStreak,
     longestStreak: Math.max(currentStreak, Math.floor(Math.random() * 20) + 5),
     totalSessions: sessions.length,
-    weeklyGrowth: (Math.random() - 0.3) * 50 // Random weekly growth
+    weeklyGrowth: calculateWeeklyGrowth()
   }
 
   return {
@@ -169,13 +194,14 @@ function getDefaultOverviewStats(): OverviewStats {
   }
 }
 
-export async function getAnalyticsData(timeRange: string = '30d') {
+export async function getAnalyticsData(timeRange: string = '30d', userId?: string) {
   try {
     // Try to get real analytics data
     const realData = await AnalyticsClient.getUserStats(timeRange as any, {
       includeHeatmap: true,
       includeCategories: true,
-      includeRecentSessions: true
+      includeRecentSessions: true,
+      userId
     })
 
     // Transform real data to match expected interface
@@ -192,7 +218,8 @@ export async function getAnalyticsData(timeRange: string = '30d') {
     return {
       sessions: transformedSessions,
       categoryPerformance: AnalyticsClient.transformForCategoryPerformance(realData) || [],
-      overviewStats: AnalyticsClient.transformForOverviewStats(realData) || getDefaultOverviewStats()
+      overviewStats: AnalyticsClient.transformForOverviewStats(realData) || getDefaultOverviewStats(),
+      isDummyData: false
     }
   } catch (error) {
     console.log('Using dummy data for analytics (user not authenticated or no data available)')
@@ -202,28 +229,107 @@ export async function getAnalyticsData(timeRange: string = '30d') {
       cachedData = generateDummyData()
     }
 
-    const days = timeRange === '7d' ? 7 : timeRange === '30d' ? 30 : timeRange === '90d' ? 90 : 365
-    const cutoffDate = new Date()
-    cutoffDate.setDate(cutoffDate.getDate() - days)
+    const getDaysFromTimeRange = (range: string) => {
+      switch (range) {
+        case 'today': return 1
+        case '7d': return 7
+        case '30d': return 30
+        case '90d': return 90
+        case '1y': return 365
+        default: return 30
+      }
+    }
     
-    const filteredSessions = cachedData.sessions.filter(s => 
-      new Date(s.date) >= cutoffDate
-    )
+    const days = getDaysFromTimeRange(timeRange)
+    const cutoffDate = new Date()
+    if (timeRange === 'today') {
+      cutoffDate.setHours(0, 0, 0, 0) // Start of today
+    } else {
+      // Include today: go back (days - 1) so today is included
+      cutoffDate.setDate(cutoffDate.getDate() - (days - 1))
+      cutoffDate.setHours(0, 0, 0, 0) // Start of the cutoff day
+    }
+    
+    const filteredSessions = cachedData.sessions.filter(s => {
+      const sessionDate = new Date(s.date)
+      if (timeRange === 'today') {
+        const today = new Date()
+        today.setHours(0, 0, 0, 0)
+        const tomorrow = new Date(today)
+        tomorrow.setDate(today.getDate() + 1)
+        return sessionDate >= today && sessionDate < tomorrow
+      }
+      return sessionDate >= cutoffDate
+    })
+
+    // Recalculate category performance based on filtered sessions
+    const categories = [
+      'Science & Mathematics',
+      'Literature', 
+      'History',
+      'Fine Arts',
+      'Social Sciences',
+      'Geography',
+      'Philosophy',
+      'Religion & Mythology'
+    ]
+    
+    const filteredCategoryPerformance: CategoryPerformance[] = categories.map(category => {
+      const categorySessions = filteredSessions.filter(s => 
+        s.categories.some(c => c.name === category)
+      )
+      
+      const totalQuestions = categorySessions.reduce((sum, s) => 
+        sum + (s.categories.find(c => c.name === category)?.total || 0), 0
+      )
+      
+      const totalCorrect = categorySessions.reduce((sum, s) => 
+        sum + (s.categories.find(c => c.name === category)?.correct || 0), 0
+      )
+      
+      const totalTime = categorySessions.reduce((sum, s) => sum + s.timeSpent, 0)
+      
+      return {
+        category,
+        accuracy: totalQuestions > 0 ? (totalCorrect / totalQuestions) * 100 : 0,
+        questionsAnswered: totalQuestions,
+        timeSpent: totalTime,
+        avgTimePerQuestion: totalQuestions > 0 ? totalTime / totalQuestions : 0,
+        improvement: 0
+      }
+    }).filter(cat => cat.questionsAnswered > 0) // Only include categories with data
+
+    // Recalculate overview stats based on filtered sessions
+    const totalQuestions = filteredSessions.reduce((sum, s) => sum + s.questionsAnswered, 0)
+    const totalCorrect = filteredSessions.reduce((sum, s) => sum + s.correctAnswers, 0)
+    const totalTime = filteredSessions.reduce((sum, s) => sum + s.timeSpent, 0)
+    
+    const filteredOverviewStats: OverviewStats = {
+      totalQuestions,
+      totalTime,
+      averageAccuracy: totalQuestions > 0 ? (totalCorrect / totalQuestions) * 100 : 0,
+      currentStreak: cachedData.overviewStats.currentStreak, // Keep original streak
+      longestStreak: cachedData.overviewStats.longestStreak, // Keep original streak
+      totalSessions: filteredSessions.length,
+      weeklyGrowth: 0 // Simplified for filtered data
+    }
 
     return {
       sessions: filteredSessions,
-      categoryPerformance: cachedData.categoryPerformance,
-      overviewStats: cachedData.overviewStats
+      categoryPerformance: filteredCategoryPerformance,
+      overviewStats: filteredOverviewStats,
+      isDummyData: true
     }
   }
 }
 
 // Helper functions for specific data needs
-export async function getHeatmapData(timeRange: string = '30d') {
+export async function getHeatmapData(timeRange: string = '30d', userId?: string) {
   try {
     // Try to get real analytics data
     const realData = await AnalyticsClient.getUserStats(timeRange as any, {
-      includeHeatmap: true
+      includeHeatmap: true,
+      userId
     })
 
     return AnalyticsClient.transformForHeatmapData(realData) || []
@@ -235,13 +341,38 @@ export async function getHeatmapData(timeRange: string = '30d') {
       cachedData = generateDummyData()
     }
 
-    const days = timeRange === '7d' ? 7 : timeRange === '30d' ? 30 : timeRange === '90d' ? 90 : 365
-    const cutoffDate = new Date()
-    cutoffDate.setDate(cutoffDate.getDate() - days)
+    const getDaysFromTimeRange = (range: string) => {
+      switch (range) {
+        case 'today': return 1
+        case '7d': return 7
+        case '30d': return 30
+        case '90d': return 90
+        case '1y': return 365
+        default: return 30
+      }
+    }
     
-    const filteredSessions = cachedData.sessions.filter(s => 
-      new Date(s.date) >= cutoffDate
-    )
+    const days = getDaysFromTimeRange(timeRange)
+    const cutoffDate = new Date()
+    if (timeRange === 'today') {
+      cutoffDate.setHours(0, 0, 0, 0) // Start of today
+    } else {
+      // Include today: go back (days - 1) so today is included
+      cutoffDate.setDate(cutoffDate.getDate() - (days - 1))
+      cutoffDate.setHours(0, 0, 0, 0) // Start of the cutoff day
+    }
+    
+    const filteredSessions = cachedData.sessions.filter(s => {
+      const sessionDate = new Date(s.date)
+      if (timeRange === 'today') {
+        const today = new Date()
+        today.setHours(0, 0, 0, 0)
+        const tomorrow = new Date(today)
+        tomorrow.setDate(today.getDate() + 1)
+        return sessionDate >= today && sessionDate < tomorrow
+      }
+      return sessionDate >= cutoffDate
+    })
     
     // Group sessions by date
     const dailyData = filteredSessions.reduce((acc, session) => {
@@ -258,11 +389,12 @@ export async function getHeatmapData(timeRange: string = '30d') {
   }
 }
 
-export async function getTimeSpentData(timeRange: string = '30d') {
+export async function getTimeSpentData(timeRange: string = '30d', userId?: string) {
   try {
     // Try to get real analytics data
     const realData = await AnalyticsClient.getUserStats(timeRange as any, {
-      includeRecentSessions: true
+      includeRecentSessions: true,
+      userId
     })
 
     return AnalyticsClient.transformForTimeSpentData(realData) || []
@@ -281,47 +413,55 @@ export async function getTimeSpentData(timeRange: string = '30d') {
   }
 }
 
-export async function getStrengthsAndWeaknesses(timeRange: string = '30d') {
+export async function getStrengthsAndWeaknesses(timeRange: string = '30d', userId?: string) {
   try {
     // Try to get real analytics data
     const realData = await AnalyticsClient.getUserStats(timeRange as any, {
-      includeCategories: true
+      includeCategories: true,
+      userId
     })
 
     return AnalyticsClient.transformForStrengthsWeaknesses(realData) || {
       strengths: [],
-      weaknesses: []
+      weaknesses: [],
+      totalCategories: 0
     }
   } catch (error) {
     console.log('Using dummy strengths/weaknesses data')
     
-    // Fallback to dummy data
+    // Fallback to dummy data - now uses filtered data
     const analyticsData = await getAnalyticsData(timeRange)
     
     const sorted = [...analyticsData.categoryPerformance].sort((a, b) => b.accuracy - a.accuracy)
     
+    // Define clear thresholds to avoid overlap
+    const strengths = sorted.filter(cat => cat.accuracy >= 80) // Only 80%+ are strengths
+    const weaknesses = sorted.filter(cat => cat.accuracy < 75) // Only <75% are weaknesses
+    
     return {
-      strengths: sorted.slice(0, 3).map(cat => ({
+      strengths: strengths.slice(0, 3).map(cat => ({
         category: cat.category,
         accuracy: cat.accuracy,
         questionsAnswered: cat.questionsAnswered,
         improvement: cat.improvement
       })),
-      weaknesses: sorted.slice(-3).reverse().map(cat => ({
+      weaknesses: weaknesses.slice(0, 3).map(cat => ({
         category: cat.category,
         accuracy: cat.accuracy,
         questionsAnswered: cat.questionsAnswered,
         improvement: cat.improvement
-      }))
+      })),
+      totalCategories: sorted.length // Total unique categories practiced in time range
     }
   }
 }
 
-export async function getRecentActivity(timeRange: string = '30d') {
+export async function getRecentActivity(timeRange: string = '30d', userId?: string) {
   try {
     // Try to get real analytics data
     const realData = await AnalyticsClient.getUserStats(timeRange as any, {
-      includeRecentSessions: true
+      includeRecentSessions: true,
+      userId
     })
 
     return AnalyticsClient.transformForRecentActivity(realData) || []

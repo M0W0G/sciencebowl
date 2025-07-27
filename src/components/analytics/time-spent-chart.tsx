@@ -15,16 +15,17 @@ interface TimeSpentData {
 
 interface TimeSpentChartProps {
   timeRange: string
+  userId?: string
 }
 
-export function TimeSpentChart({ timeRange }: TimeSpentChartProps) {
+export function TimeSpentChart({ timeRange, userId }: TimeSpentChartProps) {
   const [data, setData] = useState<TimeSpentData[]>([])
   const [chartType, setChartType] = useState<'time' | 'efficiency'>('time')
 
   useEffect(() => {
     const loadData = async () => {
       try {
-        const timeData = await getTimeSpentData(timeRange)
+        const timeData = await getTimeSpentData(timeRange, userId)
         setData(Array.isArray(timeData) ? timeData : [])
       } catch (error) {
         console.error('Error loading time spent data:', error)
@@ -33,7 +34,7 @@ export function TimeSpentChart({ timeRange }: TimeSpentChartProps) {
     }
     
     loadData()
-  }, [timeRange])
+  }, [timeRange, userId])
 
   const totalTime = data.reduce((sum, d) => sum + d.timeSpent, 0)
   const avgTime = data.length > 0 ? totalTime / data.length : 0

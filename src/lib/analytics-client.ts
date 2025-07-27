@@ -14,16 +14,29 @@ import {
   TimeRange
 } from '@/types/analytics'
 
+// Helper to convert time range to API format
+function normalizeTimeRange(timeRange: string): TimeRange {
+  switch (timeRange) {
+    case 'today': return '7d' // Use 7d for today to get recent data
+    case '7d': return '7d'
+    case '30d': return '30d'
+    case '90d': return '90d'
+    case '1y': return '1y'
+    default: return '30d'
+  }
+}
+
 export class AnalyticsClient {
   private static baseUrl = '/api/analytics'
 
   // Fetch comprehensive user analytics
   static async getUserStats(
-    timeRange: TimeRange = '30d',
+    timeRange: TimeRange | string = '30d',
     options?: {
       includeHeatmap?: boolean
       includeCategories?: boolean
       includeRecentSessions?: boolean
+      userId?: string // Optional userId to fetch another user's analytics
     }
   ): Promise<{
     userAnalytics: UserAnalyticsData
@@ -37,11 +50,13 @@ export class AnalyticsClient {
       streakDays: string[]
     }
   }> {
+    const normalizedTimeRange = normalizeTimeRange(timeRange as string)
     const params = new URLSearchParams({
-      timeRange,
+      timeRange: normalizedTimeRange,
       ...(options?.includeHeatmap && { includeHeatmap: 'true' }),
       ...(options?.includeCategories && { includeCategories: 'true' }),
-      ...(options?.includeRecentSessions && { includeRecentSessions: 'true' })
+      ...(options?.includeRecentSessions && { includeRecentSessions: 'true' }),
+      ...(options?.userId && { userId: options.userId })
     })
 
     const response = await fetch(`${this.baseUrl}/user/stats?${params}`)
@@ -119,19 +134,24 @@ export class AnalyticsClient {
     // Sort by accuracy
     const sorted = [...categoryAnalytics].sort((a, b) => (b.accuracy || 0) - (a.accuracy || 0))
     
+    // Define clear thresholds to avoid overlap
+    const strengths = sorted.filter(cat => (cat.accuracy || 0) >= 80) // Only 80%+ are strengths
+    const weaknesses = sorted.filter(cat => (cat.accuracy || 0) < 75) // Only <75% are weaknesses
+    
     return {
-      strengths: sorted.slice(0, 3).map((cat: any) => ({
+      strengths: strengths.slice(0, 3).map((cat: any) => ({
         category: cat.categoryName || 'Unknown',
         accuracy: cat.accuracy || 0,
         questionsAnswered: cat.questionsAnswered || 0,
         improvement: this.calculateCategoryImprovement(cat, data.accuracyTrend)
       })),
-      weaknesses: sorted.slice(-3).reverse().map((cat: any) => ({
+      weaknesses: weaknesses.slice(0, 3).map((cat: any) => ({
         category: cat.categoryName || 'Unknown',
         accuracy: cat.accuracy || 0,
         questionsAnswered: cat.questionsAnswered || 0,
         improvement: this.calculateCategoryImprovement(cat, data.accuracyTrend)
-      }))
+      })),
+      totalCategories: sorted.length // Total unique categories practiced
     }
   }
 
@@ -153,18 +173,30 @@ export class AnalyticsClient {
   private static calculateWeeklyGrowth(accuracyTrend: any[]): number {
     if (accuracyTrend.length < 2) return 0
     
-    const recent = accuracyTrend[accuracyTrend.length - 1]
-    const previous = accuracyTrend[accuracyTrend.length - 2]
+    // Find data points for this week vs last week
+    const oneWeekAgo = new Date()
+    oneWeekAgo.setDate(oneWeekAgo.getDate() - 7)
     
-    if (!recent || !previous) return 0
+    const thisWeekData = accuracyTrend.filter(d => new Date(d.date) >= oneWeekAgo)
+    const lastWeekData = accuracyTrend.filter(d => {
+      const date = new Date(d.date)
+      const twoWeeksAgo = new Date()
+      twoWeeksAgo.setDate(twoWeeksAgo.getDate() - 14)
+      return date >= twoWeeksAgo && date < oneWeekAgo
+    })
     
-    return ((recent.accuracy - previous.accuracy) / previous.accuracy) * 100
+    if (thisWeekData.length === 0 || lastWeekData.length === 0) return 0
+    
+    const thisWeekAvg = thisWeekData.reduce((sum, d) => sum + d.accuracy, 0) / thisWeekData.length
+    const lastWeekAvg = lastWeekData.reduce((sum, d) => sum + d.accuracy, 0) / lastWeekData.length
+    
+    return lastWeekAvg > 0 ? ((thisWeekAvg - lastWeekAvg) / lastWeekAvg) * 100 : 0
   }
 
   private static calculateCategoryImprovement(category: any, accuracyTrend: any[]): number {
-    // For now, return a random improvement value
-    // In a real implementation, this would calculate improvement based on historical data
-    return (Math.random() - 0.5) * 20
+    // Calculate improvement based on category-specific historical data
+    // For now, return 0 until we have proper historical tracking per category
+    return 0
   }
 
   // Error handling wrapper

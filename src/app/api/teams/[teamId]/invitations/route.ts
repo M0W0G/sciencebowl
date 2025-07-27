@@ -46,7 +46,7 @@ const bulkInviteSchema = z.object({
 // GET /api/teams/[teamId]/invitations - List team invitations
 export async function GET(
   request: NextRequest,
-  { params }: { params: { teamId: string } }
+  { params }: { params: Promise<{ teamId: string }> }
 ) {
   try {
     const session = await getSession(request, NextResponse.next())
@@ -121,7 +121,7 @@ export async function GET(
 // POST /api/teams/[teamId]/invitations - Send invitation
 export async function POST(
   request: NextRequest,
-  { params }: { params: { teamId: string } }
+  { params }: { params: Promise<{ teamId: string }> }
 ) {
   try {
     const session = await getSession(request, NextResponse.next())

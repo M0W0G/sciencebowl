@@ -6,7 +6,7 @@ import { InvitationStatus } from '@prisma/client'
 // POST /api/teams/invitation/[token]/decline - Decline invitation
 export async function POST(
   request: NextRequest,
-  { params }: { params: { token: string } }
+  { params }: { params: Promise<{ token: string }> }
 ) {
   try {
     const session = await getSession(request, NextResponse.next())

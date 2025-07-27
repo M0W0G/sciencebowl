@@ -19,9 +19,11 @@ import {
   BarChart3,
   ChevronLeft,
   Play,
-  Info
+  Info,
+  User
 } from 'lucide-react'
 import { type Topic } from '@/types/categories'
+import { useUser } from '@auth0/nextjs-auth0/client'
 
 interface PracticeConfig {
   categoryId: string
@@ -74,6 +76,7 @@ const PRACTICE_MODES = [
 function PracticeConfigContent() {
   const searchParams = useSearchParams()
   const router = useRouter()
+  const { user, isLoading: authLoading } = useUser()
   
   const [selectedCategory, setSelectedCategory] = useState<Topic | null>(null)
   const [loading, setLoading] = useState(true)
@@ -273,10 +276,23 @@ function PracticeConfigContent() {
           <div className="flex items-center gap-3">
             <Settings className="w-8 h-8 text-blue-600" />
             <div>
-              <h1 className="text-3xl font-bold text-gray-900">Configure Practice</h1>
+              <div className="flex items-center gap-3">
+                <h1 className="text-3xl font-bold text-gray-900">Configure Practice</h1>
+                {!authLoading && !user && (
+                  <Badge variant="outline" className="flex items-center gap-1">
+                    <User className="w-3 h-3" />
+                    Guest Mode
+                  </Badge>
+                )}
+              </div>
               <p className="text-gray-600">
                 {selectedCategory ? `Setting up practice for ${selectedCategory.name}` : 'Customize your practice session'}
               </p>
+              {!authLoading && !user && (
+                <p className="text-sm text-gray-500 mt-1">
+                  Progress won't be saved. <a href="/api/auth/login" className="text-blue-600 hover:underline">Sign in</a> to track your progress.
+                </p>
+              )}
             </div>
           </div>
         </div>

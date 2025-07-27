@@ -39,7 +39,7 @@ const updateTeamSchema = z.object({
 // GET /api/teams/[teamId] - Get team details
 export async function GET(
   request: NextRequest,
-  { params }: { params: { teamId: string } }
+  { params }: { params: Promise<{ teamId: string }> }
 ) {
   try {
     const session = await getSession(request, NextResponse.next())
@@ -172,7 +172,7 @@ export async function GET(
 // PUT /api/teams/[teamId] - Update team
 export async function PUT(
   request: NextRequest,
-  { params }: { params: { teamId: string } }
+  { params }: { params: Promise<{ teamId: string }> }
 ) {
   try {
     const session = await getSession(request, NextResponse.next())
@@ -260,7 +260,7 @@ export async function PUT(
 // DELETE /api/teams/[teamId] - Delete team
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { teamId: string } }
+  { params }: { params: Promise<{ teamId: string }> }
 ) {
   try {
     const session = await getSession(request, NextResponse.next())

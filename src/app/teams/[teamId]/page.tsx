@@ -29,7 +29,8 @@ import {
   X,
   Edit,
   Trash2,
-  BarChart3
+  BarChart3,
+  Eye
 } from 'lucide-react'
 
 interface TeamDetails {
@@ -110,7 +111,7 @@ export default function TeamDetailsPage({ params }: { params: Promise<{ teamId: 
   const [showAssignmentDialog, setShowAssignmentDialog] = useState(false)
   const [creating, setCreating] = useState(false)
   const [categories, setCategories] = useState<Category[]>([])
-  const [assignmentForm, setAssignmentForm] = useState({
+  const getDefaultAssignmentForm = () => ({
     title: '',
     description: '',
     dueDate: '',
@@ -119,16 +120,13 @@ export default function TeamDetailsPage({ params }: { params: Promise<{ teamId: 
       questionCount: 10,
       timeLimit: 1800, // 30 minutes in seconds
       randomizeQuestions: true,
-      showExplanations: true,
-      allowMultipleAttempts: false,
-      showResults: true
+      questionTypes: ['TOSSUP'] as string[]
     },
     questionSelectionMode: 'AUTO' as 'AUTO' | 'MANUAL',
-    selectedQuestionIds: [] as string[],
-    assignToAll: true,
-    assignedMemberIds: [] as string[],
-    publishImmediately: false
+    selectedQuestionIds: [] as string[]
   })
+  
+  const [assignmentForm, setAssignmentForm] = useState(getDefaultAssignmentForm())
 
   // Invitation dialog state
   const [showInviteDialog, setShowInviteDialog] = useState(false)
@@ -150,6 +148,25 @@ export default function TeamDetailsPage({ params }: { params: Promise<{ teamId: 
       forceDelete: string
     }
   } | null>(null)
+
+  // Announcement dialog state
+  const [showAnnouncementDialog, setShowAnnouncementDialog] = useState(false)
+  const [postingAnnouncement, setPostingAnnouncement] = useState(false)
+  const [announcementForm, setAnnouncementForm] = useState({
+    title: '',
+    content: ''
+  })
+
+  // Assignment editing state
+  const [showEditDialog, setShowEditDialog] = useState(false)
+  const [editingAssignment, setEditingAssignment] = useState<string | null>(null)
+  const [updatingAssignment, setUpdatingAssignment] = useState(false)
+  const [editForm, setEditForm] = useState({
+    title: '',
+    description: '',
+    dueDate: '',
+    status: 'DRAFT' as 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'
+  })
 
   useEffect(() => {
     fetchTeamDetails()
@@ -212,25 +229,7 @@ export default function TeamDetailsPage({ params }: { params: Promise<{ teamId: 
       if (response.ok) {
         const data = await response.json()
         setShowAssignmentDialog(false)
-        setAssignmentForm({
-          title: '',
-          description: '',
-          dueDate: '',
-          settings: {
-            categoryId: 'all',
-            questionCount: 10,
-            timeLimit: 1800,
-            randomizeQuestions: true,
-            showExplanations: true,
-            allowMultipleAttempts: false,
-            showResults: true
-          },
-          questionSelectionMode: 'AUTO',
-          selectedQuestionIds: [],
-          assignToAll: true,
-          assignedMemberIds: [],
-          publishImmediately: false
-        })
+        setAssignmentForm(getDefaultAssignmentForm())
         fetchTeamDetails() // Refresh team data
         alert(`Assignment "${data.assignment.title}" ${data.assignment.status === 'PUBLISHED' ? 'created and published' : 'saved as draft'} successfully!`)
       } else {
@@ -292,6 +291,68 @@ export default function TeamDetailsPage({ params }: { params: Promise<{ teamId: 
       alert('Failed to send invitation')
     } finally {
       setInviting(false)
+    }
+  }
+
+  const handlePostAnnouncement = async () => {
+    try {
+      setPostingAnnouncement(true)
+      const response = await fetch(`/api/teams/${resolvedParams.teamId}/announcements`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(announcementForm)
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        setShowAnnouncementDialog(false)
+        setAnnouncementForm({ title: '', content: '' })
+        fetchTeamDetails() // Refresh team data
+        alert('Announcement posted successfully!')
+      } else {
+        const error = await response.json()
+        alert(error.message || 'Failed to post announcement')
+      }
+    } catch (error) {
+      console.error('Error posting announcement:', error)
+      alert('Failed to post announcement')
+    } finally {
+      setPostingAnnouncement(false)
+    }
+  }
+
+  const handleUpdateAssignment = async () => {
+    if (!editingAssignment) return
+    
+    try {
+      setUpdatingAssignment(true)
+      const response = await fetch(`/api/assignments/${editingAssignment}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: editForm.title,
+          description: editForm.description || undefined,
+          dueDate: editForm.dueDate || null,
+          status: editForm.status
+        })
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        setShowEditDialog(false)
+        setEditingAssignment(null)
+        setEditForm({ title: '', description: '', dueDate: '', status: 'DRAFT' })
+        fetchTeamDetails() // Refresh team data
+        alert('Assignment updated successfully!')
+      } else {
+        const error = await response.json()
+        alert(error.message || 'Failed to update assignment')
+      }
+    } catch (error) {
+      console.error('Error updating assignment:', error)
+      alert('Failed to update assignment')
+    } finally {
+      setUpdatingAssignment(false)
     }
   }
 
@@ -548,7 +609,11 @@ export default function TeamDetailsPage({ params }: { params: Promise<{ teamId: 
                           <span className="text-sm text-gray-600">
                             {assignment._count.submissions} submissions
                           </span>
-                          <Button size="sm" variant="outline">
+                          <Button 
+                            size="sm" 
+                            variant="outline"
+                            onClick={() => router.push(`/assignments/${assignment.id}`)}
+                          >
                             View
                           </Button>
                         </div>
@@ -641,8 +706,23 @@ export default function TeamDetailsPage({ params }: { params: Promise<{ teamId: 
                               <Button 
                                 variant="outline" 
                                 size="sm"
+                                onClick={() => router.push(`/assignments/${assignment.id}`)}
+                              >
+                                <Eye className="w-3 h-3 mr-1" />
+                                View
+                              </Button>
+                              <Button 
+                                variant="outline" 
+                                size="sm"
                                 onClick={() => {
-                                  alert('Assignment editing will be available in the next release!')
+                                  setEditingAssignment(assignment.id)
+                                  setEditForm({
+                                    title: assignment.title,
+                                    description: assignment.description || '',
+                                    dueDate: assignment.dueDate ? new Date(assignment.dueDate).toISOString().slice(0, 16) : '',
+                                    status: assignment.status || 'DRAFT'
+                                  })
+                                  setShowEditDialog(true)
                                 }}
                               >
                                 <Edit className="w-3 h-3 mr-1" />
@@ -779,7 +859,11 @@ export default function TeamDetailsPage({ params }: { params: Promise<{ teamId: 
                       <BookOpen className="w-4 h-4 mr-2" />
                       Create Assignment
                     </Button>
-                    <Button className="w-full justify-start" variant="outline">
+                    <Button 
+                      onClick={() => setShowAnnouncementDialog(true)}
+                      className="w-full justify-start" 
+                      variant="outline"
+                    >
                       <Send className="w-4 h-4 mr-2" />
                       Post Announcement
                     </Button>
@@ -791,7 +875,12 @@ export default function TeamDetailsPage({ params }: { params: Promise<{ teamId: 
         </Tabs>
 
         {/* Assignment Creation Dialog */}
-        <Dialog open={showAssignmentDialog} onOpenChange={setShowAssignmentDialog}>
+        <Dialog open={showAssignmentDialog} onOpenChange={(open) => {
+          setShowAssignmentDialog(open)
+          if (open) {
+            setAssignmentForm(getDefaultAssignmentForm())
+          }
+        }}>
           <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Create Assignment</DialogTitle>
@@ -887,7 +976,11 @@ export default function TeamDetailsPage({ params }: { params: Promise<{ teamId: 
                       ))}
                     </SelectContent>
                   </Select>
+                  <p className="text-sm text-gray-500 mt-1">
+                    Selecting a category will automatically include all its subcategories. For example, selecting &quot;Fine Arts&quot; will include questions from &quot;Auditory Fine Arts&quot;, &quot;Visual Fine Arts&quot;, etc.
+                  </p>
                 </div>
+
 
                 <div>
                   <Label htmlFor="questionCount">Number of Questions</Label>
@@ -996,72 +1089,9 @@ export default function TeamDetailsPage({ params }: { params: Promise<{ teamId: 
                     <Label htmlFor="randomizeQuestions">Randomize question order</Label>
                   </div>
 
-                  <div className="flex items-center space-x-2">
-                    <Checkbox
-                      id="showExplanations"
-                      checked={assignmentForm.settings.showExplanations}
-                      onCheckedChange={(checked) => setAssignmentForm(prev => ({
-                        ...prev,
-                        settings: { ...prev.settings, showExplanations: !!checked }
-                      }))}
-                    />
-                    <Label htmlFor="showExplanations">Show explanations after each question</Label>
-                  </div>
-
-                  <div className="flex items-center space-x-2">
-                    <Checkbox
-                      id="allowMultipleAttempts"
-                      checked={assignmentForm.settings.allowMultipleAttempts}
-                      onCheckedChange={(checked) => setAssignmentForm(prev => ({
-                        ...prev,
-                        settings: { ...prev.settings, allowMultipleAttempts: !!checked }
-                      }))}
-                    />
-                    <Label htmlFor="allowMultipleAttempts">Allow multiple attempts</Label>
-                  </div>
-
-                  <div className="flex items-center space-x-2">
-                    <Checkbox
-                      id="showResults"
-                      checked={assignmentForm.settings.showResults}
-                      onCheckedChange={(checked) => setAssignmentForm(prev => ({
-                        ...prev,
-                        settings: { ...prev.settings, showResults: !!checked }
-                      }))}
-                    />
-                    <Label htmlFor="showResults">Show results to students</Label>
-                  </div>
                 </div>
               </div>
 
-              {/* Assignment Options */}
-              <div className="space-y-4">
-                <h4 className="font-medium text-gray-900">Assignment</h4>
-                
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="assignToAll"
-                    checked={assignmentForm.assignToAll}
-                    onCheckedChange={(checked) => setAssignmentForm(prev => ({
-                      ...prev,
-                      assignToAll: !!checked
-                    }))}
-                  />
-                  <Label htmlFor="assignToAll">Assign to all students in team</Label>
-                </div>
-
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="publishImmediately"
-                    checked={assignmentForm.publishImmediately}
-                    onCheckedChange={(checked) => setAssignmentForm(prev => ({
-                      ...prev,
-                      publishImmediately: !!checked
-                    }))}
-                  />
-                  <Label htmlFor="publishImmediately">Publish immediately (otherwise save as draft)</Label>
-                </div>
-              </div>
             </div>
             
             <DialogFooter>
@@ -1072,7 +1102,7 @@ export default function TeamDetailsPage({ params }: { params: Promise<{ teamId: 
                 onClick={handleCreateAssignment} 
                 disabled={creating || !assignmentForm.title.trim()}
               >
-                {creating ? 'Creating...' : assignmentForm.publishImmediately ? 'Create & Publish' : 'Save as Draft'}
+                {creating ? 'Creating...' : 'Create Assignment'}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -1141,6 +1171,138 @@ export default function TeamDetailsPage({ params }: { params: Promise<{ teamId: 
                 disabled={inviting || !inviteForm.email.trim()}
               >
                 {inviting ? 'Sending...' : 'Send Invitation'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Edit Assignment Dialog */}
+        <Dialog open={showEditDialog} onOpenChange={(open) => {
+          setShowEditDialog(open)
+          if (!open) {
+            setEditingAssignment(null)
+            setEditForm({ title: '', description: '', dueDate: '', status: 'DRAFT' })
+          }
+        }}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Edit Assignment</DialogTitle>
+              <DialogDescription>
+                Update assignment details and settings.
+              </DialogDescription>
+            </DialogHeader>
+            
+            <div className="space-y-4">
+              <div>
+                <Label htmlFor="editTitle">Title</Label>
+                <Input
+                  id="editTitle"
+                  value={editForm.title}
+                  onChange={(e) => setEditForm(prev => ({ ...prev, title: e.target.value }))}
+                  maxLength={200}
+                />
+              </div>
+              
+              <div>
+                <Label htmlFor="editDescription">Description</Label>
+                <Textarea
+                  id="editDescription"
+                  value={editForm.description}
+                  onChange={(e) => setEditForm(prev => ({ ...prev, description: e.target.value }))}
+                  rows={3}
+                  maxLength={1000}
+                />
+              </div>
+              
+              <div>
+                <Label htmlFor="editDueDate">Due Date</Label>
+                <Input
+                  id="editDueDate"
+                  type="datetime-local"
+                  value={editForm.dueDate}
+                  onChange={(e) => setEditForm(prev => ({ ...prev, dueDate: e.target.value }))}
+                />
+              </div>
+              
+              <div>
+                <Label htmlFor="editStatus">Status</Label>
+                <Select
+                  value={editForm.status}
+                  onValueChange={(value) => setEditForm(prev => ({ ...prev, status: value as any }))}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="DRAFT">Draft</SelectItem>
+                    <SelectItem value="PUBLISHED">Published</SelectItem>
+                    <SelectItem value="ARCHIVED">Archived</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setShowEditDialog(false)}>
+                Cancel
+              </Button>
+              <Button 
+                onClick={handleUpdateAssignment} 
+                disabled={updatingAssignment || !editForm.title.trim()}
+              >
+                {updatingAssignment ? 'Updating...' : 'Update Assignment'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Post Announcement Dialog */}
+        <Dialog open={showAnnouncementDialog} onOpenChange={setShowAnnouncementDialog}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Post Announcement</DialogTitle>
+              <DialogDescription>
+                Create a new announcement for all team members.
+              </DialogDescription>
+            </DialogHeader>
+            
+            <div className="space-y-4">
+              <div>
+                <Label htmlFor="announcementTitle">Title</Label>
+                <Input
+                  id="announcementTitle"
+                  placeholder="e.g., Important Updates"
+                  value={announcementForm.title}
+                  onChange={(e) => setAnnouncementForm(prev => ({ ...prev, title: e.target.value }))}
+                  maxLength={200}
+                />
+              </div>
+              
+              <div>
+                <Label htmlFor="announcementContent">Message</Label>
+                <Textarea
+                  id="announcementContent"
+                  placeholder="Write your announcement message here..."
+                  value={announcementForm.content}
+                  onChange={(e) => setAnnouncementForm(prev => ({ ...prev, content: e.target.value }))}
+                  rows={6}
+                  maxLength={2000}
+                />
+                <p className="text-sm text-gray-500 mt-1">
+                  {announcementForm.content.length}/2000 characters
+                </p>
+              </div>
+            </div>
+            
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setShowAnnouncementDialog(false)}>
+                Cancel
+              </Button>
+              <Button 
+                onClick={handlePostAnnouncement} 
+                disabled={postingAnnouncement || !announcementForm.title.trim() || !announcementForm.content.trim()}
+              >
+                {postingAnnouncement ? 'Posting...' : 'Post Announcement'}
               </Button>
             </DialogFooter>
           </DialogContent>

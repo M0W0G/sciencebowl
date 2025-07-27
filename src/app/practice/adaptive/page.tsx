@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
+import { AuthGuard } from '@/components/auth-guard';
 import { Brain, Target, TrendingUp, Zap, Eye, CheckCircle, XCircle } from 'lucide-react';
 
 interface AdaptiveSession {
@@ -215,10 +216,10 @@ export default function AdaptivePracticePage() {
   };
 
   if (isLoading) return <div>Loading...</div>;
-  if (!user) return <div>Please log in to access adaptive practice.</div>;
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-4xl">
+    <AuthGuard feature="adaptive">
+      <div className="container mx-auto px-4 py-8 max-w-4xl">
       <div className="mb-8">
         <h1 className="text-3xl font-bold mb-4 flex items-center gap-2">
           <Brain className="text-blue-600" />
@@ -403,5 +404,6 @@ export default function AdaptivePracticePage() {
         </Card>
       )}
     </div>
+    </AuthGuard>
   );
 }

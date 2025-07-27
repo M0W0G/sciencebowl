@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
+import { useUser } from '@auth0/nextjs-auth0/client'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -10,6 +11,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { AuthGuard } from '@/components/auth-guard'
 import { 
   Users, 
   Plus, 
@@ -71,6 +73,7 @@ const roleConfig = {
 
 export default function TeamsPage() {
   const router = useRouter()
+  const { user, isLoading: userLoading } = useUser()
   const [teams, setTeams] = useState<Team[]>([])
   const [loading, setLoading] = useState(true)
   const [showCreateDialog, setShowCreateDialog] = useState(false)
@@ -95,9 +98,15 @@ export default function TeamsPage() {
   })
 
   useEffect(() => {
-    fetchTeams()
-    fetchPendingInvitations()
-  }, [])
+    // Only fetch data if user is authenticated
+    if (user && !userLoading) {
+      fetchTeams()
+      fetchPendingInvitations()
+    } else if (!userLoading && !user) {
+      // User is not authenticated, don't fetch data
+      setLoading(false)
+    }
+  }, [user, userLoading])
 
   const fetchTeams = async () => {
     try {
@@ -250,7 +259,8 @@ export default function TeamsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-gray-50 py-8">
+    <AuthGuard feature="teams">
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-gray-50 py-8">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <div className="flex items-center justify-between mb-8">
@@ -480,22 +490,22 @@ export default function TeamsPage() {
                 <Select
                   value={createForm.teamType}
                   onValueChange={(value) => setCreateForm(prev => ({ ...prev, teamType: value as any }))}
+                  disabled
                 >
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {Object.entries(teamTypeConfig).map(([key, config]) => (
-                      <SelectItem key={key} value={key}>
-                        <div className="flex items-center gap-2">
-                          <config.icon className="w-4 h-4" />
-                          <div>
-                            <div>{config.label}</div>
-                            <div className="text-xs text-gray-500">{config.description}</div>
-                          </div>
+                    {/* Only show CLASSROOM option for now */}
+                    <SelectItem value="CLASSROOM">
+                      <div className="flex items-center gap-2">
+                        <GraduationCap className="w-4 h-4" />
+                        <div>
+                          <div>Classroom</div>
+                          <div className="text-xs text-gray-500">For teachers and students</div>
                         </div>
-                      </SelectItem>
-                    ))}
+                      </div>
+                    </SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -549,5 +559,6 @@ export default function TeamsPage() {
         </Dialog>
       </div>
     </div>
+    </AuthGuard>
   )
 }

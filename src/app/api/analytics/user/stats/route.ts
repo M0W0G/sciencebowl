@@ -14,13 +14,13 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    // Get user from database
-    const user = await prisma.user.findUnique({
+    // Get current user from database
+    const currentUser = await prisma.user.findUnique({
       where: { auth0Sub: session.user.sub },
       select: { id: true, email: true, name: true }
     })
 
-    if (!user) {
+    if (!currentUser) {
       return NextResponse.json(
         { error: 'User not found', message: 'User account not found in database' },
         { status: 404 }
@@ -33,6 +33,87 @@ export async function GET(request: NextRequest) {
     const includeHeatmap = searchParams.get('includeHeatmap') === 'true'
     const includeCategories = searchParams.get('includeCategories') === 'true'
     const includeRecentSessions = searchParams.get('includeRecentSessions') === 'true'
+    const targetUserId = searchParams.get('userId') // Optional userId to view another user's analytics
+    
+    // Determine which user's analytics to fetch
+    let user = currentUser
+    
+    // If targetUserId is provided, check permissions and fetch that user
+    if (targetUserId && targetUserId !== currentUser.id) {
+      // Check if current user has permission to view target user's analytics
+      // This requires checking if they're in the same team and current user is a teacher/admin
+      const teamMembership = await prisma.teamMember.findFirst({
+        where: {
+          userId: currentUser.id,
+          role: { in: ['OWNER', 'TEACHER', 'ADMIN'] },
+          team: {
+            members: {
+              some: { userId: targetUserId }
+            }
+          }
+        }
+      })
+      
+      if (!teamMembership) {
+        return NextResponse.json(
+          { error: 'Forbidden', message: 'You do not have permission to view this user\'s analytics' },
+          { status: 403 }
+        )
+      }
+      
+      // Fetch the target user
+      const targetUser = await prisma.user.findUnique({
+        where: { id: targetUserId },
+        select: { id: true, email: true, name: true }
+      })
+      
+      if (!targetUser) {
+        return NextResponse.json(
+          { error: 'User not found', message: 'Target user not found' },
+          { status: 404 }
+        )
+      }
+      
+      user = targetUser
+    }
+    
+    // Calculate date filter based on time range
+    const getDateFilter = (range: string) => {
+      const now = new Date()
+      switch (range) {
+        case 'today':
+          const today = new Date(now)
+          today.setHours(0, 0, 0, 0)
+          return today
+        case '7d':
+          const sevenDays = new Date(now)
+          sevenDays.setDate(now.getDate() - 6) // Include today: 7 days = today + 6 previous
+          sevenDays.setHours(0, 0, 0, 0)
+          return sevenDays
+        case '30d':
+          const thirtyDays = new Date(now)
+          thirtyDays.setDate(now.getDate() - 29) // Include today: 30 days = today + 29 previous
+          thirtyDays.setHours(0, 0, 0, 0)
+          return thirtyDays
+        case '90d':
+          const ninetyDays = new Date(now)
+          ninetyDays.setDate(now.getDate() - 89) // Include today: 90 days = today + 89 previous
+          ninetyDays.setHours(0, 0, 0, 0)
+          return ninetyDays
+        case '1y':
+          const oneYear = new Date(now)
+          oneYear.setDate(now.getDate() - 364) // Include today: 365 days = today + 364 previous
+          oneYear.setHours(0, 0, 0, 0)
+          return oneYear
+        default:
+          const defaultDate = new Date(now)
+          defaultDate.setDate(now.getDate() - 29) // Include today: 30 days = today + 29 previous
+          defaultDate.setHours(0, 0, 0, 0)
+          return defaultDate
+      }
+    }
+    
+    const dateFilter = getDateFilter(timeRange)
 
     // Get user analytics
     const userAnalytics = await AnalyticsService.getUserAnalytics(user.id)
@@ -102,12 +183,12 @@ export async function GET(request: NextRequest) {
 
     // Get heatmap data if requested
     if (includeHeatmap) {
-      const heatmapData = await AnalyticsService.getHeatmapData(user.id, timeRange)
+      const heatmapData = await AnalyticsService.getHeatmapData(user.id, timeRange, dateFilter)
       responseData.heatmapData = heatmapData
     }
 
     // Get accuracy trend
-    const accuracyTrend = await AnalyticsService.getAccuracyTrend(user.id, timeRange)
+    const accuracyTrend = await AnalyticsService.getAccuracyTrend(user.id, timeRange, dateFilter)
     responseData.accuracyTrend = accuracyTrend
 
     // Get streak data

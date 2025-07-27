@@ -4,7 +4,6 @@ import { useState, useEffect } from 'react'
 import { getRecentActivity } from '@/lib/analytics-data'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { 
   Clock, 
   Target, 
@@ -12,22 +11,21 @@ import {
   Play,
   BookOpen,
   Timer,
-  Brain,
-  TrendingUp,
-  ArrowRight
+  Brain
 } from 'lucide-react'
 
 interface RecentActivityProps {
   timeRange: string
+  userId?: string
 }
 
-export function RecentActivity({ timeRange }: RecentActivityProps) {
+export function RecentActivity({ timeRange, userId }: RecentActivityProps) {
   const [activities, setActivities] = useState<any[]>([])
 
   useEffect(() => {
     const loadData = async () => {
       try {
-        const recentData = await getRecentActivity(timeRange)
+        const recentData = await getRecentActivity(timeRange, userId)
         setActivities(Array.isArray(recentData) ? recentData : [])
       } catch (error) {
         console.error('Error loading recent activity data:', error)
@@ -36,13 +34,15 @@ export function RecentActivity({ timeRange }: RecentActivityProps) {
     }
     
     loadData()
-  }, [timeRange])
+  }, [timeRange, userId])
 
   const formatTime = (minutes: number) => {
     if (minutes < 60) return `${Math.round(minutes)}m`
     const hours = Math.floor(minutes / 60)
     const remainingMinutes = Math.round(minutes % 60)
-    return `${hours}h ${remainingMinutes}m`
+    // More compact format for cards
+    if (remainingMinutes === 0) return `${hours}h`
+    return `${hours}h${remainingMinutes}m`
   }
 
   const getSessionTypeIcon = (type: string) => {
@@ -144,7 +144,7 @@ export function RecentActivity({ timeRange }: RecentActivityProps) {
         {/* Activity List */}
         <div className="space-y-3">
           {activities.map((activity) => (
-            <div key={activity.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors">
+            <div key={activity.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors min-w-0">
               <div className="flex items-center space-x-3">
                 <div className="flex items-center space-x-2">
                   {getSessionTypeIcon(activity.sessionType)}
@@ -159,21 +159,21 @@ export function RecentActivity({ timeRange }: RecentActivityProps) {
                 </Badge>
               </div>
               
-              <div className="flex items-center space-x-4 text-sm">
-                <div className="text-center">
+              <div className="flex items-center space-x-2 text-sm flex-shrink-0">
+                <div className="text-center min-w-0">
                   <div className="font-medium">{activity.questionsAnswered}</div>
                   <div className="text-xs text-gray-500">questions</div>
                 </div>
                 
-                <div className="text-center">
+                <div className="text-center min-w-0">
                   <div className={`font-medium ${getAccuracyColor(activity.accuracy)}`}>
                     {activity.accuracy.toFixed(1)}%
                   </div>
                   <div className="text-xs text-gray-500">accuracy</div>
                 </div>
                 
-                <div className="text-center">
-                  <div className="font-medium">{formatTime(activity.timeSpent)}</div>
+                <div className="text-center min-w-0">
+                  <div className="font-medium text-xs">{formatTime(activity.timeSpent)}</div>
                   <div className="text-xs text-gray-500">time</div>
                 </div>
               </div>
@@ -181,14 +181,6 @@ export function RecentActivity({ timeRange }: RecentActivityProps) {
           ))}
         </div>
 
-        {/* View More */}
-        <div className="mt-6 text-center">
-          <Button variant="outline" size="sm" className="w-full">
-            <TrendingUp className="w-4 h-4 mr-2" />
-            View Detailed Analytics
-            <ArrowRight className="w-4 h-4 ml-2" />
-          </Button>
-        </div>
       </CardContent>
     </Card>
   )

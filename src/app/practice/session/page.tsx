@@ -18,6 +18,9 @@ import {
   BarChart3
 } from 'lucide-react'
 import { ShortAnswerInput } from '@/components/short-answer-input'
+import { PracticeAIChat } from '@/components/practice-ai-chat'
+import { useUser } from '@auth0/nextjs-auth0/client'
+import { GuestSessionManager } from '@/lib/guest-session'
 
 interface Question {
   id: string
@@ -72,6 +75,7 @@ const DifficultyBadge = ({ difficulty }: { difficulty: Question['difficulty'] })
 function PracticeSessionContent() {
   const searchParams = useSearchParams()
   const router = useRouter()
+  const { user, isLoading: authLoading } = useUser()
   
   const [session, setSession] = useState<PracticeSession | null>(null)
   const [loading, setLoading] = useState(true)
@@ -86,6 +90,7 @@ function PracticeSessionContent() {
   const [resumingSession, setResumingSession] = useState(false)
   const [submissionError, setSubmissionError] = useState<string | null>(null)
   const [submissionSuccess, setSubmissionSuccess] = useState(false)
+  const [isGuest, setIsGuest] = useState(false)
   
   // Refs to track timeouts for cleanup
   const successTimeoutRef = useRef<NodeJS.Timeout | null>(null)
@@ -104,8 +109,11 @@ function PracticeSessionContent() {
   }, [])
 
   useEffect(() => {
-    initializePracticeSession()
-  }, [searchParams])
+    // Wait for auth to load before initializing session
+    if (!authLoading) {
+      initializePracticeSession()
+    }
+  }, [searchParams, authLoading, user])
 
   // Track active time only when user is actively answering questions
   useEffect(() => {
@@ -227,13 +235,20 @@ function PracticeSessionContent() {
         includeSubcategories: searchParams.get('includeSubcategories') === 'true'
       }
 
+      // Determine if this is a guest session (no authenticated user)
+      const isGuestSession = !user
+      setIsGuest(isGuestSession)
+      
       // Start analytics session with timeout
       const controller = new AbortController()
       const timeoutId = setTimeout(() => controller.abort(), 15000) // 15 second timeout
       
-      console.log('🚀 Starting new practice session...')
+      console.log(`🚀 Starting new ${isGuestSession ? 'guest' : 'authenticated'} practice session...`)
       
-      const sessionResponse = await fetch('/api/practice/session/start', {
+      // Use different endpoints for guest vs authenticated users
+      const sessionEndpoint = isGuestSession ? '/api/practice/guest/start' : '/api/practice/session/start'
+      
+      const sessionResponse = await fetch(sessionEndpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -276,7 +291,7 @@ function PracticeSessionContent() {
         }
       }
 
-      const { sessionId, startedAt } = await sessionResponse.json()
+      const { sessionId, startedAt, isGuest: isGuestResponse } = await sessionResponse.json()
       console.log('✅ Session created successfully:', sessionId, 'started at:', startedAt)
 
       // Fetch questions from API
@@ -298,7 +313,7 @@ function PracticeSessionContent() {
       // Use the actual database startedAt timestamp for accurate timing
       const sessionStartTime = new Date(startedAt).getTime()
       
-      setSession({
+      const newSession = {
         sessionId,
         questions,
         currentIndex: 0,
@@ -306,7 +321,32 @@ function PracticeSessionContent() {
         userResponses: new Array(questions.length).fill(null),
         startTime: sessionStartTime,
         config
-      })
+      }
+      
+      // If this is a guest session, save it to localStorage
+      if (isGuestResponse) {
+        GuestSessionManager.saveSession({
+          sessionId,
+          categoryId: config.categoryId,
+          sessionType: config.practiceMode.toUpperCase(),
+          configuration: {
+            questionCount: config.questionCount,
+            questionTypes: config.questionTypes,
+            difficulties: config.difficulties,
+            randomizeQuestions: config.randomOrder,
+            showExplanations: config.showExplanations,
+            timeLimit: config.timeLimit
+          },
+          startedAt: startedAt,
+          questions,
+          userResponses: new Array(questions.length).fill(null),
+          currentIndex: 0,
+          timeSpent: 0,
+          status: 'ACTIVE'
+        })
+      }
+      
+      setSession(newSession)
     } catch (err) {
       console.error('❌ Session initialization error:', err)
       
@@ -442,38 +482,51 @@ function PracticeSessionContent() {
     }
     const currentQuestion = session.questions[session.currentIndex]
     
-    try {
-      // Record answer attempt
-      const attemptResponse = await fetch('/api/practice/session/attempt', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          sessionId: session.sessionId,
-          questionId: currentQuestion.id,
-          submittedAnswer: normalizedResponse === 'correct' ? 'self-reported-correct' : 'self-reported-incorrect',
-          isCorrect: normalizedResponse === 'correct',
-          responseTime: responseTime
-        }),
-      })
-
-      if (!attemptResponse.ok) {
-        const errorData = await attemptResponse.json()
-        setSubmissionError(errorData.message || 'Failed to record answer')
-        // Still continue with local tracking
-      } else {
-        setSubmissionSuccess(true)
-        // Clear success message after 2 seconds
-        if (successTimeoutRef.current) {
-          clearTimeout(successTimeoutRef.current)
-        }
-        successTimeoutRef.current = setTimeout(() => setSubmissionSuccess(false), 2000)
+    // For guest sessions, only update local storage
+    if (isGuest) {
+      GuestSessionManager.recordAttempt(session.currentIndex, normalizedResponse === 'correct')
+      GuestSessionManager.updateTimeSpent(activeTimeSpent + responseTime)
+      setSubmissionSuccess(true)
+      // Clear success message after 2 seconds
+      if (successTimeoutRef.current) {
+        clearTimeout(successTimeoutRef.current)
       }
-    } catch (err) {
-      console.error('Failed to record answer attempt:', err)
-      setSubmissionError('Network error - continuing with local tracking')
-      // Continue with local tracking even if API fails
+      successTimeoutRef.current = setTimeout(() => setSubmissionSuccess(false), 2000)
+    } else {
+      // For authenticated users, record to database
+      try {
+        // Record answer attempt
+        const attemptResponse = await fetch('/api/practice/session/attempt', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            sessionId: session.sessionId,
+            questionId: currentQuestion.id,
+            submittedAnswer: normalizedResponse === 'correct' ? 'self-reported-correct' : 'self-reported-incorrect',
+            isCorrect: normalizedResponse === 'correct',
+            responseTime: responseTime
+          }),
+        })
+
+        if (!attemptResponse.ok) {
+          const errorData = await attemptResponse.json()
+          setSubmissionError(errorData.message || 'Failed to record answer')
+          // Still continue with local tracking
+        } else {
+          setSubmissionSuccess(true)
+          // Clear success message after 2 seconds
+          if (successTimeoutRef.current) {
+            clearTimeout(successTimeoutRef.current)
+          }
+          successTimeoutRef.current = setTimeout(() => setSubmissionSuccess(false), 2000)
+        }
+      } catch (err) {
+        console.error('Failed to record answer attempt:', err)
+        setSubmissionError('Network error - continuing with local tracking')
+        // Continue with local tracking even if API fails
+      }
     }
     
     setSession(prev => ({
@@ -496,11 +549,17 @@ function PracticeSessionContent() {
     if (!session) return
     
     if (session.currentIndex < session.questions.length - 1) {
+      const newIndex = session.currentIndex + 1
       setSession(prev => ({
         ...prev!,
-        currentIndex: prev!.currentIndex + 1,
+        currentIndex: newIndex,
         showAnswer: false,
       }))
+      
+      // Update guest session if applicable
+      if (isGuest) {
+        GuestSessionManager.updateCurrentIndex(newIndex)
+      }
     } else {
       // Session complete
       handleSessionComplete()
@@ -559,45 +618,60 @@ function PracticeSessionContent() {
         console.error('This suggests time tracking is not working properly')
       }
       
-      // Complete the session in analytics
-      const response = await fetch('/api/practice/session/complete', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          sessionId: session.sessionId,
-          finalTimeSpent: finalTimeSpent
-        }),
-      })
-      
-      if (response.ok) {
-        const sessionData = await response.json()
+      // Handle guest vs authenticated session completion
+      if (isGuest) {
+        // Complete guest session in localStorage
+        GuestSessionManager.completeSession(finalTimeSpent)
+        
         // Show success message briefly before navigating
         setSubmissionSuccess(true)
         setSubmissionError(null)
         
-        // Navigate to results page with analytics data after brief delay
+        // Navigate to results page with session data
         setTimeout(() => {
-          router.push(`/practice/results?sessionId=${session.sessionId}&accuracy=${accuracy.toFixed(1)}&correct=${correctCount}&total=${totalAnswered}&timeElapsed=${finalTimeSpent}`)
+          router.push(`/practice/results?sessionId=${session.sessionId}&accuracy=${accuracy.toFixed(1)}&correct=${correctCount}&total=${totalAnswered}&timeElapsed=${finalTimeSpent}&guest=true`)
         }, 500)
       } else {
-        const errorData = await response.json()
+        // Complete authenticated session in database
+        const response = await fetch('/api/practice/session/complete', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            sessionId: session.sessionId,
+            finalTimeSpent: finalTimeSpent
+          }),
+        })
         
-        // If session was already completed, treat as success
-        if (response.status === 409 && errorData.sessionSummary) {
+        if (response.ok) {
+          const sessionData = await response.json()
+          // Show success message briefly before navigating
           setSubmissionSuccess(true)
           setSubmissionError(null)
+          
+          // Navigate to results page with analytics data after brief delay
           setTimeout(() => {
             router.push(`/practice/results?sessionId=${session.sessionId}&accuracy=${accuracy.toFixed(1)}&correct=${correctCount}&total=${totalAnswered}&timeElapsed=${finalTimeSpent}`)
           }, 500)
         } else {
-          // Only show error for actual failures
-          setSubmissionError(errorData.message || 'Failed to complete session')
-          // Still navigate after showing error
-          setTimeout(() => {
-            router.push(`/practice/results?sessionId=${session.sessionId}&accuracy=${accuracy.toFixed(1)}&correct=${correctCount}&total=${totalAnswered}&timeElapsed=${finalTimeSpent}`)
-          }, 2000)
+          const errorData = await response.json()
+          
+          // If session was already completed, treat as success
+          if (response.status === 409 && errorData.sessionSummary) {
+            setSubmissionSuccess(true)
+            setSubmissionError(null)
+            setTimeout(() => {
+              router.push(`/practice/results?sessionId=${session.sessionId}&accuracy=${accuracy.toFixed(1)}&correct=${correctCount}&total=${totalAnswered}&timeElapsed=${finalTimeSpent}`)
+            }, 500)
+          } else {
+            // Only show error for actual failures
+            setSubmissionError(errorData.message || 'Failed to complete session')
+            // Still navigate after showing error
+            setTimeout(() => {
+              router.push(`/practice/results?sessionId=${session.sessionId}&accuracy=${accuracy.toFixed(1)}&correct=${correctCount}&total=${totalAnswered}&timeElapsed=${finalTimeSpent}`)
+            }, 2000)
+          }
         }
       }
     } catch (err) {
@@ -822,7 +896,13 @@ function PracticeSessionContent() {
           <div className="flex items-center gap-4">
             <Button
               variant="outline"
-              onClick={() => router.push('/practice')}
+              onClick={() => {
+                // For guest sessions, save current state before exiting
+                if (isGuest && session) {
+                  GuestSessionManager.updateTimeSpent(activeTimeSpent)
+                }
+                router.push('/practice')
+              }}
               className="flex items-center gap-2"
             >
               <ChevronLeft className="w-4 h-4" />
@@ -998,6 +1078,14 @@ function PracticeSessionContent() {
                   </div>
                 )}
               </div>
+
+              {/* AI Chat Component */}
+              <PracticeAIChat
+                question={currentQuestion.prompt}
+                answer={currentQuestion.answer}
+                isEnabled={session.userResponses[session.currentIndex] !== null}
+                className="mt-6"
+              />
 
               {/* Additional Info */}
               {currentQuestion.sourceSet && (

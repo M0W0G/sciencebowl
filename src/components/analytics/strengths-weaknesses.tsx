@@ -27,28 +27,30 @@ interface PerformanceData {
 
 interface StrengthsWeaknessesProps {
   timeRange: string
+  userId?: string
 }
 
-export function StrengthsWeaknesses({ timeRange }: StrengthsWeaknessesProps) {
+export function StrengthsWeaknesses({ timeRange, userId }: StrengthsWeaknessesProps) {
   const [data, setData] = useState<{
     strengths: PerformanceData[]
     weaknesses: PerformanceData[]
+    totalCategories?: number
   }>({ strengths: [], weaknesses: [] })
   const router = useRouter()
 
   useEffect(() => {
     const loadData = async () => {
       try {
-        const performanceData = await getStrengthsAndWeaknesses(timeRange)
-        setData(performanceData || { strengths: [], weaknesses: [] })
+        const performanceData = await getStrengthsAndWeaknesses(timeRange, userId)
+        setData(performanceData || { strengths: [], weaknesses: [], totalCategories: 0 })
       } catch (error) {
         console.error('Error loading strengths/weaknesses data:', error)
-        setData({ strengths: [], weaknesses: [] })
+        setData({ strengths: [], weaknesses: [], totalCategories: 0 })
       }
     }
     
     loadData()
-  }, [timeRange])
+  }, [timeRange, userId])
 
   const handlePracticeWeakness = (category: string) => {
     // Navigate to practice configuration with pre-filled category
@@ -98,7 +100,7 @@ export function StrengthsWeaknesses({ timeRange }: StrengthsWeaknessesProps) {
         <div className="text-center p-4 bg-blue-50 rounded-lg">
           <Brain className="w-8 h-8 text-blue-600 mx-auto mb-2" />
           <div className="text-2xl font-bold text-blue-700">
-            {data.strengths.length + data.weaknesses.length}
+            {data.totalCategories || (data.strengths.length + data.weaknesses.length)}
           </div>
           <div className="text-sm text-blue-600">Total categories</div>
         </div>
@@ -160,8 +162,8 @@ export function StrengthsWeaknesses({ timeRange }: StrengthsWeaknessesProps) {
               {data.strengths.length === 0 && (
                 <div className="text-center py-8 text-gray-500">
                   <Award className="w-12 h-12 text-gray-300 mx-auto mb-2" />
-                  <p className="text-sm">No strengths identified yet</p>
-                  <p className="text-xs text-gray-400">Complete more practice sessions to see your strengths</p>
+                  <p className="text-sm">No strong areas yet</p>
+                  <p className="text-xs text-gray-400">Achieve 80%+ accuracy in a category to see it as a strength</p>
                 </div>
               )}
             </div>
@@ -229,8 +231,8 @@ export function StrengthsWeaknesses({ timeRange }: StrengthsWeaknessesProps) {
               {data.weaknesses.length === 0 && (
                 <div className="text-center py-8 text-gray-500">
                   <Zap className="w-12 h-12 text-gray-300 mx-auto mb-2" />
-                  <p className="text-sm">No weaknesses identified</p>
-                  <p className="text-xs text-gray-400">Great job! Keep practicing to maintain your performance</p>
+                  <p className="text-sm">No areas needing improvement</p>
+                  <p className="text-xs text-gray-400">All your categories are 75%+ accuracy - excellent work!</p>
                 </div>
               )}
             </div>
@@ -272,9 +274,8 @@ export function StrengthsWeaknesses({ timeRange }: StrengthsWeaknessesProps) {
                   </p>
                   <Button
                     size="sm"
-                    variant="outline"
                     onClick={() => router.push('/practice/configure?mode=adaptive')}
-                    className="w-full"
+                    className="w-full bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white"
                   >
                     <Target className="w-4 h-4 mr-2" />
                     Adaptive Practice

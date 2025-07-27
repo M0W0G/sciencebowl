@@ -74,8 +74,8 @@ export function Navbar() {
                     Sign In
                   </a>
                 </Button>
-                <Button size="sm">
-                  <a href="/api/auth/login">Get Started</a>
+                <Button size="sm" variant="outline">
+                  <Link href="/about">About Creator</Link>
                 </Button>
               </>
             )}
@@ -137,8 +137,8 @@ export function Navbar() {
                       Sign In
                     </a>
                   </Button>
-                  <Button className="w-full" size="sm">
-                    <a href="/api/auth/login">Get Started</a>
+                  <Button className="w-full" size="sm" variant="outline">
+                    <Link href="/about">About Creator</Link>
                   </Button>
                 </>
               )}

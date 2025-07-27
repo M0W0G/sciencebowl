@@ -74,16 +74,19 @@ export async function GET(
     const assignment = await prisma.assignment.findUnique({
       where: { id: assignmentId },
       include: {
-        team: { select: { name: true } },
+        team: {
+          select: { 
+            id: true,
+            name: true
+          }
+        },
         questions: {
           include: {
             question: {
-              select: {
-                id: true,
-                prompt: true,
-                difficulty: true,
-                questionType: true,
-                category: { select: { name: true } }
+              include: {
+                category: {
+                  select: { name: true }
+                }
               }
             }
           },
@@ -96,8 +99,21 @@ export async function GET(
         },
         submissions: {
           include: {
-            user: { select: { name: true, email: true } }
-          }
+            user: { select: { id: true, name: true, email: true } },
+            answers: {
+              include: {
+                question: {
+                  include: {
+                    category: {
+                      select: { name: true }
+                    }
+                  }
+                }
+              },
+              orderBy: { answeredAt: 'asc' }
+            }
+          },
+          orderBy: { submittedAt: 'desc' }
         }
       }
     })
@@ -110,22 +126,79 @@ export async function GET(
     }
 
     // Check if user has access to this assignment
-    const { hasPermission } = await checkAssignmentPermission(
-      assignmentId,
-      user.id,
-      [TeamMemberRole.OWNER, TeamMemberRole.TEACHER, TeamMemberRole.ADMIN]
-    )
+    const userMembership = await prisma.teamMember.findUnique({
+      where: {
+        teamId_userId: {
+          teamId: assignment.teamId,
+          userId: user.id
+        }
+      },
+      select: { role: true }
+    })
 
-    if (!hasPermission) {
+    if (!userMembership) {
       return NextResponse.json(
-        { error: 'Forbidden', message: 'You do not have permission to view this assignment' },
+        { error: 'Forbidden', message: 'You do not have access to this assignment' },
         { status: 403 }
       )
     }
 
+    const isTeacher = [TeamMemberRole.OWNER, TeamMemberRole.TEACHER, TeamMemberRole.ADMIN]
+      .includes(userMembership.role)
+
+    // Calculate total points
+    const totalPoints = assignment.questions.reduce((sum, q) => sum + q.pointValue, 0)
+
+    // Format the response
+    const formattedAssignment = {
+      id: assignment.id,
+      title: assignment.title,
+      description: assignment.description,
+      dueDate: assignment.dueDate,
+      createdAt: assignment.createdAt,
+      status: assignment.status,
+      settings: assignment.settings,
+      team: {
+        id: assignment.team.id,
+        name: assignment.team.name,
+        userRole: userMembership.role
+      },
+      questions: assignment.questions.map(q => ({
+        id: q.question.id,
+        text: q.question.prompt,
+        correctAnswer: q.question.answer,
+        category: q.question.category
+      })),
+      totalPoints,
+      submissions: isTeacher ? assignment.submissions.map(submission => ({
+        id: submission.id,
+        score: submission.score,
+        timeSpent: submission.timeSpent,
+        submittedAt: submission.submittedAt,
+        user: submission.user,
+        answers: submission.answers.map(answer => ({
+          questionId: answer.questionId,
+          question: {
+            text: answer.question.prompt,
+            correctAnswer: answer.question.answer,
+            category: answer.question.category
+          },
+          answer: answer.submittedAnswer,
+          isCorrect: answer.isCorrect,
+          pointsEarned: answer.pointsEarned
+        }))
+      })) : assignment.submissions.filter(s => s.userId === user.id).map(submission => ({
+        id: submission.id,
+        score: submission.score,
+        timeSpent: submission.timeSpent,
+        submittedAt: submission.submittedAt,
+        user: submission.user
+      }))
+    }
+
     return NextResponse.json({
       success: true,
-      assignment
+      assignment: formattedAssignment
     })
 
   } catch (error) {

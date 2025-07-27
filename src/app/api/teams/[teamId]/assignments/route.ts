@@ -35,22 +35,16 @@ const createAssignmentSchema = z.object({
     difficulties: z.array(z.string()).optional(),
     questionCount: z.number().min(1).max(100).default(10),
     timeLimit: z.number().min(60).max(7200).optional(), // 1 minute to 2 hours in seconds
-    randomizeQuestions: z.boolean().default(true),
-    showExplanations: z.boolean().default(true),
-    allowMultipleAttempts: z.boolean().default(false),
-    showResults: z.boolean().default(true)
+    randomizeQuestions: z.boolean().default(true)
   }),
   questionSelectionMode: z.enum(['AUTO', 'MANUAL']).default('AUTO'),
-  selectedQuestionIds: z.array(z.string()).optional(), // For manual question selection
-  assignToAll: z.boolean().default(true),
-  assignedMemberIds: z.array(z.string()).optional(),
-  publishImmediately: z.boolean().default(false)
+  selectedQuestionIds: z.array(z.string()).optional() // For manual question selection
 })
 
 // GET /api/teams/[teamId]/assignments - List team assignments
 export async function GET(
   request: NextRequest,
-  { params }: { params: { teamId: string } }
+  { params }: { params: Promise<{ teamId: string }> }
 ) {
   try {
     const session = await getSession(request, NextResponse.next())
@@ -189,7 +183,7 @@ export async function GET(
 // POST /api/teams/[teamId]/assignments - Create assignment
 export async function POST(
   request: NextRequest,
-  { params }: { params: { teamId: string } }
+  { params }: { params: Promise<{ teamId: string }> }
 ) {
   try {
     const session = await getSession(request, NextResponse.next())
@@ -249,10 +243,7 @@ export async function POST(
       dueDate, 
       settings, 
       questionSelectionMode,
-      selectedQuestionIds,
-      assignToAll, 
-      assignedMemberIds, 
-      publishImmediately 
+      selectedQuestionIds
     } = validationResult.data
 
     // Validate category exists if specified
@@ -270,29 +261,15 @@ export async function POST(
       }
     }
 
-    // Get team members for assignment
-    let targetMemberIds: string[] = []
-    
-    if (assignToAll) {
-      const allMembers = await prisma.teamMember.findMany({
-        where: { 
-          teamId,
-          role: TeamMemberRole.STUDENT // Only assign to students by default
-        },
-        select: { userId: true }
-      })
-      targetMemberIds = allMembers.map(m => m.userId)
-    } else if (assignedMemberIds && assignedMemberIds.length > 0) {
-      // Verify all assigned members are actually in the team
-      const validMembers = await prisma.teamMember.findMany({
-        where: { 
-          teamId,
-          userId: { in: assignedMemberIds }
-        },
-        select: { userId: true }
-      })
-      targetMemberIds = validMembers.map(m => m.userId)
-    }
+    // Always assign to all students in the team
+    const allMembers = await prisma.teamMember.findMany({
+      where: { 
+        teamId,
+        role: TeamMemberRole.STUDENT // Only assign to students
+      },
+      select: { userId: true }
+    })
+    const targetMemberIds = allMembers.map(m => m.userId)
 
     // Select questions for the assignment
     let assignmentQuestions: { questionId: string; orderIndex: number; pointValue: number }[] = []
@@ -322,7 +299,31 @@ export async function POST(
       const questionWhere: any = {}
       
       if (settings.categoryId) {
-        questionWhere.categoryId = settings.categoryId
+        // Recursive function to get all descendant categories (same as practice system)
+        const getAllDescendantIds = async (parentId: string): Promise<string[]> => {
+          const children = await prisma.category.findMany({
+            where: { parentId },
+            select: { id: true }
+          });
+          
+          const childIds = children.map(child => child.id);
+          const descendantIds = await Promise.all(
+            childIds.map(childId => getAllDescendantIds(childId))
+          );
+          
+          return [...childIds, ...descendantIds.flat()];
+        };
+
+        // Get all descendant category IDs
+        const descendantIds = await getAllDescendantIds(settings.categoryId);
+        
+        // Include the parent category and all its subcategories
+        let categoryIds: string[] = [settings.categoryId];
+        if (descendantIds.length > 0) {
+          categoryIds = [settings.categoryId, ...descendantIds];
+        }
+        
+        questionWhere.categoryId = { in: categoryIds }
       }
       
       if (settings.questionTypes && settings.questionTypes.length > 0) {
@@ -381,8 +382,8 @@ export async function POST(
           dueDate: dueDate ? new Date(dueDate) : null,
           settings,
           createdBy: user.id,
-          status: publishImmediately ? AssignmentStatus.PUBLISHED : AssignmentStatus.DRAFT,
-          publishedAt: publishImmediately ? new Date() : null
+          status: AssignmentStatus.PUBLISHED, // Always publish immediately
+          publishedAt: new Date()
         }
       })
 
@@ -423,7 +424,7 @@ export async function POST(
         assignedMemberCount: targetMemberIds.length,
         questionCount: assignmentQuestions.length
       },
-      message: `Assignment ${publishImmediately ? 'created and published' : 'saved as draft'} successfully with ${assignmentQuestions.length} questions`
+      message: `Assignment created and published successfully with ${assignmentQuestions.length} questions`
     })
 
   } catch (error) {

@@ -19,9 +19,10 @@ import {
 
 interface OverviewStatsProps {
   timeRange: string
+  userId?: string
 }
 
-export function OverviewStats({ timeRange }: OverviewStatsProps) {
+export function OverviewStats({ timeRange, userId }: OverviewStatsProps) {
   const [data, setData] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -31,7 +32,7 @@ export function OverviewStats({ timeRange }: OverviewStatsProps) {
       try {
         setLoading(true)
         setError(null)
-        const analyticsData = await getAnalyticsData(timeRange)
+        const analyticsData = await getAnalyticsData(timeRange, userId)
         setData(analyticsData)
       } catch (error) {
         console.error('Error loading analytics data:', error)
@@ -54,7 +55,7 @@ export function OverviewStats({ timeRange }: OverviewStatsProps) {
     }
     
     loadData()
-  }, [timeRange])
+  }, [timeRange, userId])
 
   if (loading) {
     return (
@@ -80,6 +81,7 @@ export function OverviewStats({ timeRange }: OverviewStatsProps) {
   if (!data) return null
 
   const { overviewStats } = data
+  const isDummyData = data.isDummyData || false
 
   const formatTime = (minutes: number) => {
     if (minutes < 60) return `${Math.round(minutes)}m`
@@ -112,7 +114,14 @@ export function OverviewStats({ timeRange }: OverviewStatsProps) {
                        overviewStats.averageAccuracy >= 60 ? 'text-orange-600' : 'text-red-600'
 
   return (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+    <div className="space-y-4">
+      {isDummyData && (
+        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 text-center">
+          <p className="text-yellow-800 text-sm font-medium">📊 Demo Data</p>
+          <p className="text-yellow-600 text-xs">Complete practice sessions to see your real analytics</p>
+        </div>
+      )}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
       {/* Total Questions */}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -235,12 +244,34 @@ export function OverviewStats({ timeRange }: OverviewStatsProps) {
             <div className="flex items-center justify-between">
               <span className="text-xs md:text-sm">Session frequency</span>
               <span className="font-medium text-sm md:text-base">
-                {(overviewStats.totalSessions / 30).toFixed(1)} sessions/week
+                {(() => {
+                  // Calculate based on time range
+                  const getDaysFromTimeRange = (range: string) => {
+                    switch (range) {
+                      case 'today': return 1
+                      case '7d': return 7
+                      case '30d': return 30
+                      case '90d': return 90
+                      case '1y': return 365
+                      default: return 30
+                    }
+                  }
+                  
+                  if (timeRange === 'today') {
+                    return `${overviewStats.totalSessions} today`
+                  }
+                  
+                  const days = getDaysFromTimeRange(timeRange)
+                  const actualDays = Math.min(days, 365) // Cap for calculation
+                  const sessionsPerWeek = actualDays >= 7 ? (overviewStats.totalSessions / actualDays) * 7 : overviewStats.totalSessions
+                  return `${sessionsPerWeek.toFixed(1)} sessions/week`
+                })()}
               </span>
             </div>
           </div>
         </CardContent>
       </Card>
+      </div>
     </div>
   )
 }

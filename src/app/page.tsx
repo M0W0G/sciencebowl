@@ -2,6 +2,8 @@
 
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
+import { useUser } from '@auth0/nextjs-auth0/client'
+import { useRouter } from 'next/navigation'
 import { 
   BookOpen, 
   TrendingUp, 
@@ -17,6 +19,8 @@ import {
 } from 'lucide-react'
 
 export default function HomePage() {
+  const { user } = useUser()
+  const router = useRouter()
   const features = [
     {
       icon: Brain,
@@ -263,11 +267,22 @@ export default function HomePage() {
                   Join thousands of students who have improved their Science Bowl performance 
                   with our platform.
                 </p>
-                <Link href="/practice">
-                  <Button size="lg" className="w-full">
+                {user ? (
+                  <Link href="/practice">
+                    <Button size="lg" className="w-full">
+                      Start Practicing
+                      <ArrowRight className="ml-2 w-5 h-5" />
+                    </Button>
+                  </Link>
+                ) : (
+                  <Button 
+                    size="lg" 
+                    className="w-full"
+                    onClick={() => window.location.href = '/api/auth/login?screen_hint=signup'}
+                  >
                     Create Free Account
                   </Button>
-                </Link>
+                )}
               </div>
             </div>
           </div>

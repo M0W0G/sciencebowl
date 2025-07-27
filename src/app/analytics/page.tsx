@@ -11,6 +11,7 @@ import { CategoryPerformanceChart } from '@/components/analytics/category-perfor
 import { StrengthsWeaknesses } from '@/components/analytics/strengths-weaknesses'
 import { OverviewStats } from '@/components/analytics/overview-stats'
 import { RecentActivity } from '@/components/analytics/recent-activity'
+import { AuthGuard } from '@/components/auth-guard'
 import { 
   BarChart3, 
   TrendingUp, 
@@ -27,7 +28,8 @@ export default function AnalyticsPage() {
   const [timeRange, setTimeRange] = useState('30d') // 7d, 30d, 90d, 1y
   
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-gray-50 py-8">
+    <AuthGuard feature="analytics">
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-gray-50 py-8">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <div className="mb-8">
@@ -43,8 +45,9 @@ export default function AnalyticsPage() {
             {/* Time Range Selector */}
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <span className="text-sm text-gray-600 hidden sm:block">Time Range:</span>
-              <div className="grid grid-cols-2 sm:flex rounded-lg border border-gray-200 bg-white p-1">
+              <div className="grid grid-cols-3 sm:flex rounded-lg border border-gray-200 bg-white p-1">
                 {[
+                  { value: 'today', label: 'Today' },
                   { value: '7d', label: '7 days' },
                   { value: '30d', label: '30 days' },
                   { value: '90d', label: '90 days' },
@@ -147,21 +150,31 @@ export default function AnalyticsPage() {
 
           {/* Team Analytics Tab */}
           <TabsContent value="team" className="space-y-8">
-            <div className="text-center py-12">
-              <Users className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-              <h2 className="text-xl font-semibold text-gray-900 mb-2">
-                Team Analytics Coming Soon
-              </h2>
-              <p className="text-gray-600 mb-4">
-                Compare your performance with teammates, view class statistics, and track group progress.
-              </p>
-              <Badge variant="outline" className="text-blue-600 border-blue-200">
-                Feature in Development
-              </Badge>
-            </div>
+            <Card>
+              <CardContent className="flex flex-col items-center justify-center py-12">
+                <Users className="w-16 h-16 text-blue-500 mb-4" />
+                <h2 className="text-xl font-semibold text-gray-900 mb-2">
+                  Team Analytics
+                </h2>
+                <p className="text-gray-600 mb-6 text-center max-w-md">
+                  To view team analytics and compare performance with teammates, please visit your team's page.
+                </p>
+                <Button 
+                  onClick={() => window.location.href = '/teams'}
+                  className="flex items-center gap-2"
+                >
+                  <Users className="w-4 h-4" />
+                  Go to Teams
+                </Button>
+                <p className="text-sm text-gray-500 mt-4">
+                  Select a team and click on the Analytics button to view detailed team insights.
+                </p>
+              </CardContent>
+            </Card>
           </TabsContent>
         </Tabs>
       </div>
     </div>
+    </AuthGuard>
   )
 }

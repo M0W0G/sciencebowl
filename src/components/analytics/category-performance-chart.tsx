@@ -17,9 +17,10 @@ interface CategoryPerformance {
 
 interface CategoryPerformanceChartProps {
   timeRange: string
+  userId?: string
 }
 
-export function CategoryPerformanceChart({ timeRange }: CategoryPerformanceChartProps) {
+export function CategoryPerformanceChart({ timeRange, userId }: CategoryPerformanceChartProps) {
   const [data, setData] = useState<CategoryPerformance[]>([])
   const [sortBy, setSortBy] = useState<'accuracy' | 'questions' | 'improvement'>('accuracy')
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null)
@@ -27,7 +28,7 @@ export function CategoryPerformanceChart({ timeRange }: CategoryPerformanceChart
   useEffect(() => {
     const loadData = async () => {
       try {
-        const analyticsData = await getAnalyticsData(timeRange)
+        const analyticsData = await getAnalyticsData(timeRange, userId)
         setData(Array.isArray(analyticsData.categoryPerformance) ? analyticsData.categoryPerformance : [])
       } catch (error) {
         console.error('Error loading category performance data:', error)
@@ -36,7 +37,7 @@ export function CategoryPerformanceChart({ timeRange }: CategoryPerformanceChart
     }
     
     loadData()
-  }, [timeRange])
+  }, [timeRange, userId])
 
   const sortedData = [...data].sort((a, b) => {
     switch (sortBy) {

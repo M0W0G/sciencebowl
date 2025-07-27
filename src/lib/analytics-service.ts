@@ -432,24 +432,50 @@ export class AnalyticsService {
   // Analytics Aggregations
   static async getHeatmapData(
     userId: string,
-    timeRange: string = '1y'
+    timeRange: string = '1y',
+    startDate?: Date
   ): Promise<Array<{ date: string; questions: number; sessions: number }>> {
     try {
-      const days = timeRange === '7d' ? 7 : timeRange === '30d' ? 30 : timeRange === '90d' ? 90 : 365
-      const startDate = new Date()
-      startDate.setDate(startDate.getDate() - days)
+      const filterDate = startDate || (() => {
+        const getDaysFromTimeRange = (range: string) => {
+          switch (range) {
+            case 'today': return 1
+            case '7d': return 7
+            case '30d': return 30
+            case '90d': return 90
+            case '1y': return 365
+            default: return 365
+          }
+        }
+        
+        const days = getDaysFromTimeRange(timeRange)
+        const date = new Date()
+        
+        if (timeRange === 'today') {
+          date.setHours(0, 0, 0, 0)
+        } else {
+          // Include today: go back (days - 1) so today is included
+          date.setDate(date.getDate() - (days - 1))
+          date.setHours(0, 0, 0, 0)
+        }
+        
+        return date
+      })()
 
       const sessions = await prisma.practiceSession.findMany({
         where: {
           userId,
           status: 'COMPLETED',
           completedAt: {
-            gte: startDate,
+            gte: filterDate,
           },
         },
         select: {
           completedAt: true,
           questionsCount: true,
+        },
+        orderBy: {
+          completedAt: 'desc', // Most recent first for efficient processing
         },
       })
 
@@ -477,19 +503,42 @@ export class AnalyticsService {
 
   static async getAccuracyTrend(
     userId: string,
-    timeRange: string = '30d'
+    timeRange: string = '30d',
+    startDate?: Date
   ): Promise<AccuracyTrend[]> {
     try {
-      const days = timeRange === '7d' ? 7 : timeRange === '30d' ? 30 : timeRange === '90d' ? 90 : 365
-      const startDate = new Date()
-      startDate.setDate(startDate.getDate() - days)
+      const filterDate = startDate || (() => {
+        const getDaysFromTimeRange = (range: string) => {
+          switch (range) {
+            case 'today': return 1
+            case '7d': return 7
+            case '30d': return 30
+            case '90d': return 90
+            case '1y': return 365
+            default: return 30
+          }
+        }
+        
+        const days = getDaysFromTimeRange(timeRange)
+        const date = new Date()
+        
+        if (timeRange === 'today') {
+          date.setHours(0, 0, 0, 0)
+        } else {
+          // Include today: go back (days - 1) so today is included
+          date.setDate(date.getDate() - (days - 1))
+          date.setHours(0, 0, 0, 0)
+        }
+        
+        return date
+      })()
 
       const sessions = await prisma.practiceSession.findMany({
         where: {
           userId,
           status: 'COMPLETED',
           completedAt: {
-            gte: startDate,
+            gte: filterDate,
           },
         },
         select: {

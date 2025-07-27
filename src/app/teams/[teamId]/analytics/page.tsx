@@ -9,6 +9,8 @@ import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Progress } from '@/components/ui/progress'
 import { TeamPerformanceChart } from '@/components/analytics/team-performance-chart'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Label } from '@/components/ui/label'
 import { 
   BarChart3, 
   TrendingUp, 
@@ -23,8 +25,18 @@ import {
   BookOpen,
   CheckCircle,
   AlertCircle,
-  RefreshCw
+  RefreshCw,
+  User
 } from 'lucide-react'
+
+// Import personal analytics components
+import { PracticeHeatmap } from '@/components/analytics/practice-heatmap'
+import { TimeSpentChart } from '@/components/analytics/time-spent-chart'
+import { CategoryPerformanceChart } from '@/components/analytics/category-performance-chart'
+import { StrengthsWeaknesses } from '@/components/analytics/strengths-weaknesses'
+import { OverviewStats } from '@/components/analytics/overview-stats'
+import { RecentActivity } from '@/components/analytics/recent-activity'
+import { Brain } from 'lucide-react'
 
 interface TeamAnalytics {
   overview: {
@@ -95,6 +107,7 @@ export default function TeamAnalyticsPage({ params }: { params: Promise<{ teamId
   const resolvedParams = use(params)
   const [timeRange, setTimeRange] = useState('30d')
   const [activeTab, setActiveTab] = useState('overview')
+  const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null)
   
   // Use optimized analytics client with caching
   const { data: analytics, loading, error, refresh } = useTeamAnalytics(resolvedParams.teamId, timeRange)
@@ -324,11 +337,12 @@ export default function TeamAnalyticsPage({ params }: { params: Promise<{ teamId
 
         {/* Tabs for detailed views */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-          <TabsList className="grid w-full grid-cols-2 md:grid-cols-4">
+          <TabsList className="grid w-full grid-cols-2 md:grid-cols-5">
             <TabsTrigger value="overview" className="text-xs md:text-sm">Members</TabsTrigger>
             <TabsTrigger value="categories" className="text-xs md:text-sm">Categories</TabsTrigger>
             <TabsTrigger value="assignments" className="text-xs md:text-sm">Assignments</TabsTrigger>
             <TabsTrigger value="activity" className="text-xs md:text-sm">Activity</TabsTrigger>
+            <TabsTrigger value="member-analytics" className="text-xs md:text-sm">Member Analytics</TabsTrigger>
           </TabsList>
 
           {/* Member Performance Tab */}
@@ -487,6 +501,114 @@ export default function TeamAnalyticsPage({ params }: { params: Promise<{ teamId
                     ))}
                   </div>
                 )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Member Analytics Tab */}
+          <TabsContent value="member-analytics" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="flex items-center gap-2">
+                    <User className="w-5 h-5" />
+                    Individual Member Analytics
+                  </CardTitle>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-6">
+                  {/* Member Selection */}
+                  <div className="space-y-2">
+                    <Label htmlFor="member-select">Select Team Member</Label>
+                    <Select value={selectedMemberId || ''} onValueChange={setSelectedMemberId}>
+                      <SelectTrigger id="member-select" className="w-full md:w-[300px]">
+                        <SelectValue placeholder="Choose a member to view analytics" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {analytics.memberPerformance.map((member) => (
+                          <SelectItem key={member.userId} value={member.userId}>
+                            <div className="flex items-center justify-between w-full">
+                              <span>{member.name}</span>
+                              <span className="text-xs text-gray-500 ml-2">({member.questionsAnswered} questions)</span>
+                            </div>
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {/* Member Analytics Dashboard */}
+                  {selectedMemberId ? (
+                    <div className="space-y-8">
+                      {/* Overview Stats */}
+                      <OverviewStats timeRange={timeRange} userId={selectedMemberId} />
+
+                      {/* Practice Heatmap */}
+                      <Card>
+                        <CardHeader>
+                          <CardTitle className="flex items-center gap-2">
+                            <Calendar className="w-5 h-5" />
+                            Practice Activity
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <PracticeHeatmap timeRange={timeRange} userId={selectedMemberId} />
+                        </CardContent>
+                      </Card>
+
+                      {/* Charts Row */}
+                      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+                        {/* Time Spent Chart */}
+                        <Card className="xl:col-span-2">
+                          <CardHeader>
+                            <CardTitle className="flex items-center gap-2">
+                              <Clock className="w-5 h-5" />
+                              Time Spent Analysis
+                            </CardTitle>
+                          </CardHeader>
+                          <CardContent>
+                            <TimeSpentChart timeRange={timeRange} userId={selectedMemberId} />
+                          </CardContent>
+                        </Card>
+
+                        {/* Recent Activity */}
+                        <RecentActivity timeRange={timeRange} userId={selectedMemberId} />
+                      </div>
+
+                      {/* Category Performance */}
+                      <Card>
+                        <CardHeader>
+                          <CardTitle className="flex items-center gap-2">
+                            <TrendingUp className="w-5 h-5" />
+                            Category Performance
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <CategoryPerformanceChart timeRange={timeRange} userId={selectedMemberId} />
+                        </CardContent>
+                      </Card>
+
+                      {/* Strengths & Weaknesses */}
+                      <Card>
+                        <CardHeader>
+                          <CardTitle className="flex items-center gap-2">
+                            <Brain className="w-5 h-5" />
+                            Performance Analysis
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <StrengthsWeaknesses timeRange={timeRange} userId={selectedMemberId} />
+                        </CardContent>
+                      </Card>
+                    </div>
+                  ) : (
+                    <div className="text-center py-12">
+                      <User className="w-12 h-12 text-gray-400 mx-auto mb-4" />
+                      <p className="text-gray-500">Select a team member to view their analytics</p>
+                    </div>
+                  )}
+                </div>
               </CardContent>
             </Card>
           </TabsContent>

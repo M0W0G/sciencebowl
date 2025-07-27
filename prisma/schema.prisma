@@ -408,6 +408,7 @@ model AssignmentSubmission {
   @@index([assignmentId])
   @@index([userId])
   @@index([submittedAt])
+  @@index([userId, submittedAt])
   @@map("assignment_submissions")
 }
 
@@ -532,6 +533,9 @@ model PracticeSession {
   @@index([categoryId, startedAt])
   @@index([status])
   @@index([userId, categoryId, startedAt])
+  @@index([userId, completedAt])
+  @@index([status, completedAt])
+  @@index([userId, status, completedAt])
   @@map("practice_sessions")
 }
 
@@ -580,6 +584,8 @@ model CategoryAnalytics {
   @@index([userId])
   @@index([categoryId])
   @@index([accuracy])
+  @@index([lastPracticed])
+  @@index([userId, lastPracticed])
   @@map("category_analytics")
 }
 
@@ -719,5 +725,6 @@ model PointsTransaction {
   @@index([userId, createdAt])
   @@index([reason])
   @@index([categoryId])
+  @@index([userId, createdAt, categoryId])
   @@map("points_transactions")
 }
