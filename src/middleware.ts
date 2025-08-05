@@ -19,7 +19,7 @@ export function middleware(request: NextRequest) {
     "style-src 'self' 'unsafe-inline'", // Tailwind requires unsafe-inline
     "img-src 'self' data: https://media.licdn.com https://upload.wikimedia.org https://www.med.unc.edu",
     "font-src 'self'",
-    "connect-src 'self' https://dev-wa6xszr1wknb820f.us.auth0.com https://api.openai.com",
+    "connect-src 'self' https://dev-wa6xszr1wknb820f.us.auth0.com https://api.openai.com https://o4509742686339072.ingest.us.sentry.io",
     "frame-src 'none'",
     "object-src 'none'",
     "base-uri 'self'",

@@ -428,11 +428,60 @@ class DatabaseService:
                     "algorithm": selection_algorithm
                 }
             )
+            
+            # Update question response count and check for recalibration
+            await self.update_question_response_count(question_id)
             await self.session.commit()
             
         except Exception as e:
             logger.error("Error recording adaptive response", session_id=session_id, error=str(e))
             raise
+    
+    async def update_question_response_count(self, question_id: str) -> None:
+        """Update question response count and trigger recalibration if needed."""
+        try:
+            # Update response count
+            result = await self.session.execute(
+                text("""
+                    UPDATE question_difficulties 
+                    SET response_count = response_count + 1,
+                        updated_at = NOW()
+                    WHERE question_id = :question_id
+                    RETURNING response_count
+                """),
+                {"question_id": question_id}
+            )
+            
+            row = result.first()
+            if row and row[0] % 10 == 0 and row[0] >= 10:
+                # Question needs recalibration - trigger via API call to Next.js
+                await self.trigger_question_recalibration(question_id)
+                logger.info(f"Triggered recalibration for question {question_id} with {row[0]} responses")
+            
+        except Exception as e:
+            logger.error("Error updating question response count", question_id=question_id, error=str(e))
+    
+    async def trigger_question_recalibration(self, question_id: str) -> None:
+        """Trigger question recalibration via API call to main application."""
+        try:
+            import aiohttp
+            
+            # Get the main application URL from environment or use default
+            main_app_url = os.getenv("MAIN_APP_URL", "http://localhost:3000")
+            
+            async with aiohttp.ClientSession() as session:
+                async with session.post(
+                    f"{main_app_url}/api/internal/calibration/trigger",
+                    json={"questionId": question_id},
+                    headers={"Content-Type": "application/json"},
+                    timeout=aiohttp.ClientTimeout(total=5)
+                ) as response:
+                    if response.status != 200:
+                        logger.warning(f"Failed to trigger recalibration: {response.status}")
+                        
+        except Exception as e:
+            logger.warning("Could not trigger recalibration", question_id=question_id, error=str(e))
+            # Don't raise - this is not critical for the main flow
     
     async def update_category_ability(
         self,

@@ -43,9 +43,15 @@ class Settings(BaseSettings):
     cache_ttl: int = Field(default=300, env="CACHE_TTL")  # 5 minutes
     
     # Authentication settings (Auth0 JWT validation)
-    auth0_domain: str = Field(default="your-domain.auth0.com", env="AUTH0_DOMAIN")
-    auth0_audience: str = Field(default="your-api-audience", env="AUTH0_AUDIENCE")
+    auth0_domain: str = Field(env="AUTH0_DOMAIN")
+    auth0_audience: str = Field(env="AUTH0_AUDIENCE") 
     auth0_algorithms: List[str] = Field(default=["RS256"], env="AUTH0_ALGORITHMS")
+    
+    # Security settings
+    require_auth: bool = Field(default=True, env="REQUIRE_AUTH")
+    internal_api_token: Optional[str] = Field(default=None, env="INTERNAL_API_TOKEN")
+    encryption_key: Optional[str] = Field(default=None, env="ENCRYPTION_KEY")
+    max_request_size_mb: float = Field(default=1.0, env="MAX_REQUEST_SIZE_MB")
     
     # IRT Algorithm settings
     irt_default_ability: float = Field(default=0.0, env="IRT_DEFAULT_ABILITY")

@@ -27,6 +27,9 @@ from app.config import get_settings
 from app.core.database import init_db, close_db
 from app.core.cache import init_redis, close_redis
 from app.routers import adaptive, analytics, leaderboards, health
+from app.routers.secure_adaptive import router as secure_adaptive_router
+from app.security.error_handling import global_exception_handler
+from app.security.validation import security_headers
 
 # Configure structured logging
 structlog.configure(
@@ -189,11 +192,19 @@ def create_app() -> FastAPI:
         tags=["Health"]
     )
     
-    app.include_router(
-        adaptive.router,
-        prefix="/api/v1/adaptive", 
-        tags=["Adaptive Learning"]
-    )
+    # Use secure adaptive router in production
+    if not settings.debug:
+        app.include_router(
+            secure_adaptive_router,
+            prefix="/api/v1/adaptive", 
+            tags=["Adaptive Learning (Secure)"]
+        )
+    else:
+        app.include_router(
+            adaptive.router,
+            prefix="/api/v1/adaptive", 
+            tags=["Adaptive Learning (Debug)"]
+        )
     
     app.include_router(
         analytics.router,
@@ -208,28 +219,31 @@ def create_app() -> FastAPI:
     )
     
     @app.get("/metrics")
-    async def metrics():
-        """Prometheus metrics endpoint."""
-        return Response(generate_latest(), media_type="text/plain")
-    
-    @app.exception_handler(Exception)
-    async def global_exception_handler(request: Request, exc: Exception):
-        """Global exception handler with structured logging."""
-        logger.error(
-            "Unhandled exception",
-            path=request.url.path,
-            method=request.method,
-            error=str(exc),
-            exc_info=True
-        )
+    async def metrics(request: Request):
+        """Prometheus metrics endpoint with security."""
+        # Basic protection - in production, use proper auth
+        if not settings.debug:
+            # Check for internal access token
+            auth_header = request.headers.get("Authorization", "")
+            expected_token = settings.internal_api_token
+            
+            if not expected_token or auth_header != f"Bearer {expected_token}":
+                raise HTTPException(status_code=401, detail="Unauthorized")
         
-        return JSONResponse(
-            status_code=500,
-            content={
-                "error": "Internal server error",
-                "message": "An unexpected error occurred"
-            }
-        )
+        response = Response(generate_latest(), media_type="text/plain")
+        
+        # Add security headers
+        headers = security_headers()
+        for header, value in headers.items():
+            response.headers[header] = value
+        
+        return response
+    
+    # Use secure exception handler
+    @app.exception_handler(Exception)
+    async def secure_exception_handler(request: Request, exc: Exception):
+        """Secure global exception handler."""
+        return await global_exception_handler(request, exc)
     
     return app
 

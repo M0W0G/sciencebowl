@@ -68,10 +68,72 @@ export class AnalyticsService {
             correctAnswers: isCorrect ? { increment: 1 } : undefined,
           },
         })
+        
+        // Update question response count for potential recalibration
+        await tx.questionDifficulty.upsert({
+          where: { questionId },
+          update: {
+            responseCount: { increment: 1 }
+          },
+          create: {
+            questionId,
+            irtDifficulty: 0.0,
+            discriminationIndex: 1.0,
+            guessingParameter: 0.25,
+            responseCount: 1
+          }
+        })
       })
+      
+      // Trigger recalibration check asynchronously (non-blocking)
+      this.triggerRecalibrationCheck(questionId, userId, isCorrect)
+      
     } catch (error) {
       console.error('Error recording answer attempt:', error)
       throw new Error('Failed to record answer attempt')
+    }
+  }
+  
+  private static async triggerRecalibrationCheck(
+    questionId: string, 
+    userId: string, 
+    isCorrect: boolean
+  ): Promise<void> {
+    try {
+      // Check if this question needs recalibration (every 10 responses)
+      const difficulty = await prisma.questionDifficulty.findUnique({
+        where: { questionId },
+        select: { responseCount: true }
+      })
+      
+      if (difficulty && difficulty.responseCount % 10 === 0 && difficulty.responseCount >= 10) {
+        // Get user's current ability for better calibration
+        const userAbility = await this.getUserAbility(userId)
+        
+        // Import and trigger calibration job
+        const { scheduleQuestionCalibration } = await import('@/lib/background-jobs')
+        const jobId = scheduleQuestionCalibration(questionId, 'medium')
+        
+        console.log(`Triggered recalibration for question ${questionId} after ${difficulty.responseCount} responses (job: ${jobId})`)
+      }
+      
+    } catch (error) {
+      // Don't throw - this is background work and shouldn't break the main flow
+      console.warn('Failed to trigger recalibration check:', error)
+    }
+  }
+  
+  private static async getUserAbility(userId: string): Promise<number> {
+    try {
+      const userState = await prisma.adaptiveUserState.findUnique({
+        where: { userId },
+        select: { globalAbility: true }
+      })
+      
+      return userState?.globalAbility || 0.0
+    } catch (error) {
+      console.warn('Failed to get user ability:', error)
+      return 0.0
     }
   }
 
