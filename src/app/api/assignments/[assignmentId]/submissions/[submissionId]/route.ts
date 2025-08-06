@@ -100,8 +100,8 @@ export async function GET(
       )
     }
 
-    const isTeacher = [TeamMemberRole.OWNER, TeamMemberRole.TEACHER, TeamMemberRole.ADMIN]
-      .includes(userMembership.role)
+    const teacherRoles = [TeamMemberRole.OWNER, TeamMemberRole.TEACHER, TeamMemberRole.ADMIN]
+    const isTeacher = teacherRoles.some(role => role === userMembership.role)
     
     if (submission.userId !== user.id && !isTeacher) {
       return NextResponse.json(
