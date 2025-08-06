@@ -25,8 +25,19 @@ Sentry.init({
   // Define how likely Replay events are sampled when an error occurs.
   replaysOnErrorSampleRate: 1.0,
 
-  // Setting this option to true will print useful information to the console while you're setting up Sentry.
-  debug: false,
+  // Ensure Sentry is enabled in all environments
+  enabled: true,
+  
+  // Set the environment
+  environment: process.env.NODE_ENV || 'development',
+  
+  // Log events in development for debugging
+  beforeSend(event, hint) {
+    if (process.env.NODE_ENV === 'development') {
+      console.log('[Sentry] Capturing event:', event.event_id, event.level);
+    }
+    return event;
+  },
 });
 
 export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;

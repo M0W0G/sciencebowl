@@ -63,12 +63,14 @@ export function Navbar() {
                   <span className="text-sm font-medium">{user.name}</span>
                 </div>
                 <Button variant="ghost" size="sm">
+                  {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
                   <a href="/api/auth/logout">Sign Out</a>
                 </Button>
               </>
             ) : (
               <>
                 <Button variant="ghost" size="sm">
+                  {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
                   <a href="/api/auth/login">
                     <LogIn className="w-4 h-4 mr-2" />
                     Sign In

@@ -10,6 +10,7 @@
 
 import { PrismaClient } from '@prisma/client'
 import * as math from 'mathjs'
+import { logger } from '@/lib/logger'
 
 const prisma = new PrismaClient()
 
@@ -66,7 +67,7 @@ export class IRTCalibrator {
     })
 
     if (!difficulty) {
-      console.warn(`No difficulty record found for question ${questionId}`)
+      logger.warn(`No difficulty record found for question ${questionId}`, { questionId })
       return null
     }
 
@@ -76,13 +77,19 @@ export class IRTCalibrator {
       return null
     }
 
-    console.log(`Starting recalibration for question ${questionId} with ${difficulty.responseCount} responses`)
+    logger.calibration(`Starting recalibration`, { 
+      questionId, 
+      responseCount: difficulty.responseCount 
+    })
 
     // Get recent responses for calibration (limit to prevent computational overload)
     const responses = await this.getQuestionResponses(questionId, this.maxResponses)
     
     if (responses.length < this.minResponses) {
-      console.warn(`Insufficient responses for calibration: ${responses.length}`)
+      logger.warn(`Insufficient responses for calibration`, { 
+        questionId,
+        responseCount: responses.length 
+      })
       return null
     }
 
@@ -102,7 +109,7 @@ export class IRTCalibrator {
     )
 
     if (!calibrationResult) {
-      console.warn(`Calibration failed for question ${questionId}`)
+      logger.warn(`Calibration failed`, { questionId })
       return null
     }
 
@@ -125,10 +132,11 @@ export class IRTCalibrator {
       }
     })
 
-    console.log(`Successfully recalibrated question ${questionId}:`, {
-      old: currentParams,
-      new: validatedParams,
-      responses: responses.length
+    logger.calibration(`Successfully recalibrated question`, {
+      questionId,
+      oldParams: currentParams,
+      newParams: validatedParams,
+      responseCount: responses.length
     })
 
     return {
@@ -285,7 +293,7 @@ export class IRTCalibrator {
       }
       
     } catch (error) {
-      console.error(`Error calibrating question ${questionId}:`, error)
+      logger.error(`Error calibrating question`, error, { questionId })
       return null
     }
   }
@@ -495,7 +503,7 @@ export class IRTCalibrator {
     const ids = questionIds || await this.getQuestionsNeedingCalibration(maxQuestions)
     const results: CalibrationResult[] = []
     
-    console.log(`Starting batch recalibration for ${ids.length} questions`)
+    logger.info(`Starting batch recalibration`, { questionCount: ids.length })
     
     for (const questionId of ids) {
       try {
@@ -508,11 +516,14 @@ export class IRTCalibrator {
         await new Promise(resolve => setTimeout(resolve, 100))
         
       } catch (error) {
-        console.error(`Error recalibrating question ${questionId}:`, error)
+        logger.error(`Error in batch recalibration`, error, { questionId })
       }
     }
     
-    console.log(`Completed batch recalibration: ${results.length} questions updated`)
+    logger.info(`Completed batch recalibration`, { 
+      questionsUpdated: results.length,
+      totalQuestions: ids.length 
+    })
     return results
   }
 }
@@ -539,7 +550,7 @@ export async function recordQuestionResponse(
     await calibrator.checkAndRecalibrateQuestion(questionId)
     
   } catch (error) {
-    console.error('Error recording question response:', error)
+    logger.error('Error recording question response', error)
     // Don't throw - this shouldn't break the main flow
   }
 }

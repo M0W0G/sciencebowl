@@ -46,6 +46,9 @@ export default function AdaptivePracticePage() {
   const [points, setPoints] = useState(0);
   const [streak, setStreak] = useState(0);
   const [sessionCategoriesPracticed, setSessionCategoriesPracticed] = useState<Set<string>>(new Set());
+  
+  // Get adaptive service URL from environment variable
+  const adaptiveServiceUrl = process.env.NEXT_PUBLIC_ADAPTIVE_SERVICE_URL || 'http://localhost:8001';
 
   // Fetch user ability on load
   useEffect(() => {
@@ -56,7 +59,7 @@ export default function AdaptivePracticePage() {
 
   const fetchUserAbility = async (userId: string) => {
     try {
-      const response = await fetch(`http://localhost:8001/api/v1/adaptive/ability/${userId}`);
+      const response = await fetch(`${adaptiveServiceUrl}/api/v1/adaptive/ability/${userId}`);
       if (response.ok) {
         const ability = await response.json();
         setUserAbility(ability.ability_state); // Extract ability_state from response
@@ -71,7 +74,7 @@ export default function AdaptivePracticePage() {
     
     setLoading(true);
     try {
-      const response = await fetch('http://localhost:8001/api/v1/adaptive/session/start', {
+      const response = await fetch(`${adaptiveServiceUrl}/api/v1/adaptive/session/start`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -113,7 +116,7 @@ export default function AdaptivePracticePage() {
     
     setLoading(true);
     try {
-      const response = await fetch(`http://localhost:8001/api/v1/adaptive/question/next`, {
+      const response = await fetch(`${adaptiveServiceUrl}/api/v1/adaptive/question/next`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -150,7 +153,7 @@ export default function AdaptivePracticePage() {
 
     setLoading(true);
     try {
-      const apiResponse = await fetch('http://localhost:8001/api/v1/adaptive/response/submit', {
+      const apiResponse = await fetch(`${adaptiveServiceUrl}/api/v1/adaptive/response/submit`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

@@ -163,7 +163,7 @@ export default function AboutPage() {
 
             {/* Connect Section */}
             <div className="border-t pt-6">
-              <h3 className="text-lg font-semibold mb-4">Let's Connect</h3>
+              <h3 className="text-lg font-semibold mb-4">Let&apos;s Connect</h3>
               <div className="flex flex-col sm:flex-row gap-3">
                 <Button 
                   variant="outline" 

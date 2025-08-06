@@ -2,6 +2,7 @@
 // Provides a clean interface for analytics data management
 
 import { prisma } from '@/lib/prisma'
+import { logger } from '@/lib/logger'
 import { 
   PracticeSessionData, 
   AnswerAttemptData, 
@@ -33,7 +34,7 @@ export class AnalyticsService {
       })
       return session.id
     } catch (error) {
-      console.error('Error creating practice session:', error)
+      logger.error('Error creating practice session', error)
       throw new Error('Failed to create practice session')
     }
   }
@@ -89,7 +90,7 @@ export class AnalyticsService {
       this.triggerRecalibrationCheck(questionId, userId, isCorrect)
       
     } catch (error) {
-      console.error('Error recording answer attempt:', error)
+      logger.error('Error recording answer attempt', error)
       throw new Error('Failed to record answer attempt')
     }
   }
@@ -114,12 +115,16 @@ export class AnalyticsService {
         const { scheduleQuestionCalibration } = await import('@/lib/background-jobs')
         const jobId = scheduleQuestionCalibration(questionId, 'medium')
         
-        console.log(`Triggered recalibration for question ${questionId} after ${difficulty.responseCount} responses (job: ${jobId})`)
+        logger.calibration('Triggered recalibration', {
+          questionId,
+          responseCount: difficulty.responseCount,
+          jobId
+        })
       }
       
     } catch (error) {
       // Don't throw - this is background work and shouldn't break the main flow
-      console.warn('Failed to trigger recalibration check:', error)
+      logger.warn('Failed to trigger recalibration check', { error })
     }
   }
   
@@ -132,7 +137,7 @@ export class AnalyticsService {
       
       return userState?.globalAbility || 0.0
     } catch (error) {
-      console.warn('Failed to get user ability:', error)
+      logger.warn('Failed to get user ability', { error })
       return 0.0
     }
   }

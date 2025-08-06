@@ -13,6 +13,17 @@ Sentry.init({
   // Enable logs to be sent to Sentry
   enableLogs: true,
 
-  // Setting this option to true will print useful information to the console while you're setting up Sentry.
-  debug: false,
+  // Ensure Sentry is enabled in all environments
+  enabled: true,
+  
+  // Set the environment
+  environment: process.env.NODE_ENV || 'development',
+  
+  // Log events in development for debugging
+  beforeSend(event, hint) {
+    if (process.env.NODE_ENV === 'development') {
+      console.log('[Sentry Server] Capturing event:', event.event_id, event.level);
+    }
+    return event;
+  },
 });

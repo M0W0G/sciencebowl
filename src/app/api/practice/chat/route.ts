@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { rateLimiter, getClientIdentifier } from '@/lib/rate-limiter'
 
 const openai = new OpenAI({
-  apiKey: process.env.OPEN_AI_API_KEY,
+  apiKey: process.env.OPENAI_API_KEY,
 })
 
 // Input validation schema
@@ -22,7 +22,7 @@ const chatRequestSchema = z.object({
 export async function POST(request: NextRequest) {
   try {
     // Check if API key is configured
-    if (!process.env.OPEN_AI_API_KEY) {
+    if (!process.env.OPENAI_API_KEY) {
       return NextResponse.json(
         { error: 'AI chat feature is not configured' },
         { status: 503 }
