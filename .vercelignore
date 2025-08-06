@@ -1,0 +1,23 @@
+# Exclude large question datasets and images from Vercel deployment
+Scibowl_Questions-master/
+data/Scibowl_Questions/
+
+# Exclude development and backup directories
+backups/
+adaptive-service/venv/
+
+# Exclude non-essential scripts during build
+scripts/import-*.ts
+scripts/test-*.ts
+scripts/debug-*.ts
+scripts/analyze-*.ts
+scripts/comprehensive-*.md
+
+# Exclude large log files
+*.log
+sentry-wizard-installation-error-*.log
+
+# Exclude build artifacts that might be large
+.next/
+node_modules/
+tsconfig.tsbuildinfo
