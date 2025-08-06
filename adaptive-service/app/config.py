@@ -43,8 +43,8 @@ class Settings(BaseSettings):
     cache_ttl: int = Field(default=300, env="CACHE_TTL")  # 5 minutes
     
     # Authentication settings (Auth0 JWT validation)
-    auth0_domain: str = Field(env="AUTH0_DOMAIN")
-    auth0_audience: str = Field(env="AUTH0_AUDIENCE") 
+    auth0_domain: Optional[str] = Field(default=None, env="AUTH0_DOMAIN")
+    auth0_audience: Optional[str] = Field(default=None, env="AUTH0_AUDIENCE") 
     auth0_algorithms: List[str] = Field(default=["RS256"], env="AUTH0_ALGORITHMS")
     
     # Security settings

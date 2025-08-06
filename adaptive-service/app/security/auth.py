@@ -74,6 +74,11 @@ class JWTBearer(HTTPBearer):
     
     async def verify_jwt(self, token: str) -> bool:
         """Verify JWT token with Auth0."""
+        # Check if Auth0 is configured
+        if not settings.auth0_domain or not settings.auth0_audience:
+            logger.warning("Auth0 not configured - skipping JWT verification")
+            return not settings.require_auth  # Allow if auth is not required
+            
         try:
             # Get JWKS from Auth0
             jwks = await self._get_jwks()
@@ -125,6 +130,9 @@ class JWTBearer(HTTPBearer):
     
     async def _get_jwks(self) -> Dict[str, Any]:
         """Get JSON Web Key Set from Auth0 with caching."""
+        if not settings.auth0_domain:
+            raise AuthenticationError("Auth0 domain not configured")
+            
         current_time = time.time()
         
         # Check cache
