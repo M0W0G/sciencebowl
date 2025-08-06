@@ -26,10 +26,12 @@ from starlette.responses import Response
 from app.config import get_settings
 from app.core.database import init_db, close_db
 from app.core.cache import init_redis, close_redis
-from app.routers import adaptive, analytics, leaderboards, health
-from app.routers.secure_adaptive import router as secure_adaptive_router
-from app.security.error_handling import global_exception_handler
-from app.security.validation import security_headers
+from app.routers import health
+# Temporarily disable other routers to isolate import issues
+# from app.routers import adaptive, analytics, leaderboards
+# from app.routers.secure_adaptive import router as secure_adaptive_router
+# from app.security.error_handling import global_exception_handler
+# from app.security.validation import security_headers
 
 # Configure structured logging
 structlog.configure(
@@ -192,35 +194,30 @@ def create_app() -> FastAPI:
         tags=["Health"]
     )
     
-    # Use secure adaptive router in production
-    if not settings.debug:
-        app.include_router(
-            secure_adaptive_router,
-            prefix="/api/v1/adaptive", 
-            tags=["Adaptive Learning (Secure)"]
-        )
-    else:
-        app.include_router(
-            adaptive.router,
-            prefix="/api/v1/adaptive", 
-            tags=["Adaptive Learning (Debug)"]
-        )
+    # Temporarily only include health router to fix deployment
+    # app.include_router(
+    #     adaptive.router,
+    #     prefix="/api/v1/adaptive", 
+    #     tags=["Adaptive Learning"]
+    # )
     
-    app.include_router(
-        analytics.router,
-        prefix="/api/v1/analytics",
-        tags=["Analytics"]
-    )
+    # app.include_router(
+    #     analytics.router,
+    #     prefix="/api/v1/analytics",
+    #     tags=["Analytics"]
+    # )
     
-    app.include_router(
-        leaderboards.router,
-        prefix="/api/v1/leaderboards",
-        tags=["Leaderboards"]
-    )
+    # app.include_router(
+    #     leaderboards.router,
+    #     prefix="/api/v1/leaderboards",
+    #     tags=["Leaderboards"]
+    # )
     
     @app.get("/metrics")
     async def metrics(request: Request):
-        """Prometheus metrics endpoint with security."""
+        """Prometheus metrics endpoint."""
+        from fastapi import HTTPException
+        
         # Basic protection - in production, use proper auth
         if not settings.debug:
             # Check for internal access token
@@ -231,19 +228,7 @@ def create_app() -> FastAPI:
                 raise HTTPException(status_code=401, detail="Unauthorized")
         
         response = Response(generate_latest(), media_type="text/plain")
-        
-        # Add security headers
-        headers = security_headers()
-        for header, value in headers.items():
-            response.headers[header] = value
-        
         return response
-    
-    # Use secure exception handler
-    @app.exception_handler(Exception)
-    async def secure_exception_handler(request: Request, exc: Exception):
-        """Secure global exception handler."""
-        return await global_exception_handler(request, exc)
     
     return app
 
