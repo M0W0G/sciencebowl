@@ -104,3 +104,6 @@ yarn.lock
 
 # Folder with questions + IMages
 /Scibowl_Questions-master/
+
+# Sentry Config File
+.env.sentry-build-plugin

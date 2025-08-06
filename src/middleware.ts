@@ -19,7 +19,8 @@ export function middleware(request: NextRequest) {
     "style-src 'self' 'unsafe-inline'", // Tailwind requires unsafe-inline
     "img-src 'self' data: https://media.licdn.com https://upload.wikimedia.org https://www.med.unc.edu",
     "font-src 'self'",
-    "connect-src 'self' https://dev-wa6xszr1wknb820f.us.auth0.com https://api.openai.com https://o4509742686339072.ingest.us.sentry.io",
+    "connect-src 'self' https://dev-wa6xszr1wknb820f.us.auth0.com https://api.openai.com https://o447951.ingest.sentry.io https://o4509742686339072.ingest.us.sentry.io https://*.ingest.sentry.io",
+    "worker-src 'self' blob:", // Allow blob URLs for Sentry workers
     "frame-src 'none'",
     "object-src 'none'",
     "base-uri 'self'",

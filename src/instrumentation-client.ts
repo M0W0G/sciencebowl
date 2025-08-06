@@ -1,15 +1,32 @@
+// This file configures the initialization of Sentry on the client.
+// The added config here will be used whenever a users loads a page in their browser.
+// https://docs.sentry.io/platforms/javascript/guides/nextjs/
+
 import * as Sentry from "@sentry/nextjs";
 
-console.log('instrumentation-client.ts loading...');
-console.log('process.env.NEXT_PUBLIC_SENTRY_DSN:', process.env.NEXT_PUBLIC_SENTRY_DSN);
-
 Sentry.init({
-  dsn: "https://ea272d720a95fb91d9881514bccd3cf1@o4509742686339072.ingest.us.sentry.io/4509742688305152",
-  debug: true,
-  environment: "development",
-  release: "test-1.0.0",
+  dsn: "https://e2be5ac3acf93049b91e2f6c5036e4bd@o4509742686339072.ingest.us.sentry.io/4509742709669888",
+
+  // Add optional integrations for additional features
+  integrations: [
+    Sentry.replayIntegration(),
+  ],
+
+  // Define how likely traces are sampled. Adjust this value in production, or use tracesSampler for greater control.
+  tracesSampleRate: 1,
+  // Enable logs to be sent to Sentry
+  enableLogs: true,
+
+  // Define how likely Replay events are sampled.
+  // This sets the sample rate to be 10%. You may want this to be 100% while
+  // in development and sample at a lower rate in production
+  replaysSessionSampleRate: 0.1,
+
+  // Define how likely Replay events are sampled when an error occurs.
+  replaysOnErrorSampleRate: 1.0,
+
+  // Setting this option to true will print useful information to the console while you're setting up Sentry.
+  debug: false,
 });
 
-console.log('Sentry initialized in client');
-
-export const onRouterTransitionStart = Sentry.captureRouterTransitionStart; 
+export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;
