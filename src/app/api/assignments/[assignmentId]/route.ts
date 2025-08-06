@@ -374,14 +374,14 @@ export async function DELETE(
       const archivedAssignment = await prisma.assignment.update({
         where: { id: assignmentId },
         data: { 
-          status: 'ARCHIVED',
+          status: 'COMPLETED',
           updatedAt: new Date()
         }
       })
 
       return NextResponse.json({
         success: true,
-        message: 'Assignment archived successfully',
+        message: 'Assignment completed successfully',
         action: 'archived',
         assignment: archivedAssignment
       })
