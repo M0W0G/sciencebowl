@@ -117,17 +117,12 @@ export async function GET(request: NextRequest) {
     // Get questions needing calibration
     const questionsNeedingCalibration = await prisma.questionDifficulty.count({
       where: {
-        AND: [
-          { responseCount: { gte: 10 } },
-          {
-            OR: [
-              { calibrationStatus: 'needs_calibration' },
-              { 
-                lastCalibrated: { 
-                  lt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) // Older than 1 week
-                }
-              }
-            ]
+        OR: [
+          { responseCount: { lt: 10 } }, // Needs more responses for calibration
+          { 
+            lastCalibrated: { 
+              lt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) // Older than 1 week
+            }
           }
         ]
       }

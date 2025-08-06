@@ -260,16 +260,18 @@ export async function checkIndexUsage() {
 export async function checkDataIntegrity() {
   console.log('🔧 Checking data integrity...')
   
-  // Check for questions without categories
-  const questionsWithoutCategory = await prisma.question.count({
-    where: {
-      categoryId: null
-    }
-  })
+  // Check for questions without categories (categoryId is required, so this should always be 0)
+  // const questionsWithoutCategory = await prisma.question.count({
+  //   where: {
+  //     categoryId: {
+  //       equals: null
+  //     }
+  //   }
+  // })
   
-  if (questionsWithoutCategory > 0) {
-    console.log(`⚠️  Found ${questionsWithoutCategory} questions without categories`)
-  }
+  // if (questionsWithoutCategory > 0) {
+  //   console.log(`⚠️  Found ${questionsWithoutCategory} questions without categories`)
+  // }
   
   // Check for answer attempts without sessions
   const attemptsWithoutSession = await prisma.answerAttempt.count({
@@ -282,26 +284,26 @@ export async function checkDataIntegrity() {
     console.log(`⚠️  Found ${attemptsWithoutSession} answer attempts without sessions`)
   }
   
-  // Check for team members without teams
-  const membersWithoutTeam = await prisma.teamMember.count({
-    where: {
-      team: null
-    }
-  })
+  // Check for team members without teams (teamId is required, so this should always be 0)
+  // const membersWithoutTeam = await prisma.teamMember.count({
+  //   where: {
+  //     team: null
+  //   }
+  // })
   
-  if (membersWithoutTeam > 0) {
-    console.log(`⚠️  Found ${membersWithoutTeam} team members without teams`)
-  }
+  // if (membersWithoutTeam > 0) {
+  //   console.log(`⚠️  Found ${membersWithoutTeam} team members without teams`)
+  // }
   
-  const issues = questionsWithoutCategory + attemptsWithoutSession + membersWithoutTeam
+  const issues = attemptsWithoutSession // questionsWithoutCategory + membersWithoutTeam are always 0
   if (issues === 0) {
     console.log('✅ No data integrity issues found')
   }
   
   return {
-    questionsWithoutCategory,
+    questionsWithoutCategory: 0, // Always 0 since categoryId is required
     attemptsWithoutSession,
-    membersWithoutTeam
+    membersWithoutTeam: 0 // Always 0 since teamId is required
   }
 }
 

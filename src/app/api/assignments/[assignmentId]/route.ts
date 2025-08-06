@@ -143,8 +143,8 @@ export async function GET(
       )
     }
 
-    const isTeacher = [TeamMemberRole.OWNER, TeamMemberRole.TEACHER, TeamMemberRole.ADMIN]
-      .includes(userMembership.role)
+    const teacherRoles = [TeamMemberRole.OWNER, TeamMemberRole.TEACHER, TeamMemberRole.ADMIN]
+    const isTeacher = teacherRoles.some(role => role === userMembership.role)
 
     // Calculate total points
     const totalPoints = assignment.questions.reduce((sum, q) => sum + q.pointValue, 0)
