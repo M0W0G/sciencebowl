@@ -61,8 +61,8 @@ export async function GET(request: NextRequest) {
 
     const teams = teamMemberships.map(membership => {
       // Only show invite code to team owners, teachers, and admins
-      const canSeeInviteCode = [TeamMemberRole.OWNER, TeamMemberRole.TEACHER, TeamMemberRole.ADMIN]
-        .includes(membership.role)
+      const adminRoles = [TeamMemberRole.OWNER, TeamMemberRole.TEACHER, TeamMemberRole.ADMIN]
+      const canSeeInviteCode = adminRoles.some(role => role === membership.role)
       
       return {
         id: membership.team.id,
