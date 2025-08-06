@@ -157,7 +157,7 @@ export default function AnalyticsPage() {
                   Team Analytics
                 </h2>
                 <p className="text-gray-600 mb-6 text-center max-w-md">
-                  To view team analytics and compare performance with teammates, please visit your team's page.
+                  To view team analytics and compare performance with teammates, please visit your team&apos;s page.
                 </p>
                 <Button 
                   onClick={() => window.location.href = '/teams'}

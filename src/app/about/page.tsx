@@ -153,7 +153,7 @@ export default function AboutPage() {
                 This platform was born from my passion for education technology and AI. I wanted to create a tool 
                 that helps students prepare more effectively for Science Bowl competitions by leveraging adaptive 
                 learning algorithms and personalized feedback. The platform uses advanced IRT (Item Response Theory) 
-                models to adjust question difficulty based on each student's ability level, ensuring an optimal 
+                models to adjust question difficulty based on each student&apos;s ability level, ensuring an optimal 
                 learning experience.
               </p>
               <p className="text-sm text-gray-600">

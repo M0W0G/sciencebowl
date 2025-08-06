@@ -3,24 +3,62 @@ import { prisma } from '@/lib/prisma';
 
 export async function GET() {
   try {
-    // Get total questions count
-    const totalQuestions = await prisma.question.count();
-    
-    // Get total categories count (only root categories)
-    const totalCategories = await prisma.category.count({
-      where: { parentId: null }
+    // Get total science questions count only
+    const totalQuestions = await prisma.question.count({
+      where: {
+        category: {
+          OR: [
+            { id: 'science-mathematics' },
+            { parentId: 'science-mathematics' },
+            { id: { startsWith: 'science-mathematics.' } },
+            { parentId: { startsWith: 'science-mathematics.' } }
+          ]
+        }
+      }
     });
     
-    // Get question type distribution
+    // Get total science categories count (only science root and direct children)
+    const totalCategories = await prisma.category.count({
+      where: {
+        OR: [
+          { id: 'science-mathematics' },
+          { parentId: 'science-mathematics' },
+          { id: { startsWith: 'science-mathematics.' } },
+          { parentId: { startsWith: 'science-mathematics.' } }
+        ]
+      }
+    });
+    
+    // Get question type distribution (science questions only)
     const questionTypeStats = await prisma.question.groupBy({
       by: ['questionType'],
-      _count: true
+      _count: true,
+      where: {
+        category: {
+          OR: [
+            { id: 'science-mathematics' },
+            { parentId: 'science-mathematics' },
+            { id: { startsWith: 'science-mathematics.' } },
+            { parentId: { startsWith: 'science-mathematics.' } }
+          ]
+        }
+      }
     });
     
-    // Get difficulty distribution
+    // Get difficulty distribution (science questions only)
     const difficultyStats = await prisma.question.groupBy({
       by: ['difficulty'],
-      _count: true
+      _count: true,
+      where: {
+        category: {
+          OR: [
+            { id: 'science-mathematics' },
+            { parentId: 'science-mathematics' },
+            { id: { startsWith: 'science-mathematics.' } },
+            { parentId: { startsWith: 'science-mathematics.' } }
+          ]
+        }
+      }
     });
     
     return NextResponse.json({

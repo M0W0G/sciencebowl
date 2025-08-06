@@ -3,8 +3,27 @@ import { prisma } from '@/lib/prisma';
 
 export async function GET() {
   try {
-    // Get all categories with their hierarchy
+    // Get only science-related categories with questions
     const categories = await prisma.category.findMany({
+      where: {
+        AND: [
+          {
+            OR: [
+              { id: 'science-mathematics' },
+              { parentId: 'science-mathematics' },
+              { id: { startsWith: 'science-mathematics.' } },
+              { parentId: { startsWith: 'science-mathematics.' } }
+            ]
+          },
+          // Only include categories that have questions or are the main parent
+          {
+            OR: [
+              { id: 'science-mathematics' }, // Always include the main parent
+              { questions: { some: {} } } // Include categories with questions
+            ]
+          }
+        ]
+      },
       select: {
         id: true,
         name: true,
@@ -23,16 +42,39 @@ export async function GET() {
       ]
     });
 
-    // Build the hierarchy from flat data
+    // Build the hierarchy from flat data, prioritizing Quiz Bowl categories
     const categoryMap = new Map();
     const rootCategories: any[] = [];
 
     // First pass: create all category objects
     categories.forEach(cat => {
+      let displayName = cat.name;
+      let description = cat.description;
+      
+      // Improve Quiz Bowl category names and add descriptions
+      if (cat.id === 'science-mathematics.biology') {
+        displayName = 'Biology';
+        description = 'Quiz Bowl Biology questions covering genetics, ecology, cell biology, and more';
+      } else if (cat.id === 'science-mathematics.chemistry') {
+        displayName = 'Chemistry';
+        description = 'Quiz Bowl Chemistry questions covering organic, inorganic, and physical chemistry';
+      } else if (cat.id === 'science-mathematics.physics') {
+        displayName = 'Physics';  
+        description = 'Quiz Bowl Physics questions covering mechanics, thermodynamics, and quantum physics';
+      } else if (cat.id === 'science-mathematics.earth-space') {
+        displayName = 'Earth & Space Science';
+        description = 'Quiz Bowl Earth Science and Space Science questions';
+      } else if (cat.id === 'science-mathematics.earth-space.astronomy-cosmology') {
+        displayName = 'Astronomy & Cosmology';
+        description = 'Advanced astronomy and cosmology questions';
+      } else if (cat.id === 'science-mathematics') {
+        description = 'General science and mathematics questions across all disciplines';
+      }
+      
       const category = {
         id: cat.id,
-        name: cat.name,
-        description: cat.description,
+        name: displayName,
+        description: description,
         topicPath: cat.topicPath,
         questionCount: cat._count.questions,
         children: []
@@ -56,27 +98,34 @@ export async function GET() {
       }
     });
 
-    // Calculate total question count for each category (including descendants)
+    // Keep original question counts - don't aggregate from children
+    // This shows the actual number of questions directly in each category
     const calculateTotalQuestionCount = (category: any): number => {
-      let total = category.questionCount; // Direct questions in this category
+      // Keep the direct question count for this category
+      const directQuestions = category.questionCount;
       
       if (category.children && category.children.length > 0) {
-        // Add questions from all children
+        // Recursively process children but don't aggregate upwards
         for (const child of category.children) {
-          total += calculateTotalQuestionCount(child);
+          calculateTotalQuestionCount(child);
         }
-        // Update the category's question count to include children
-        category.questionCount = total;
       }
       
-      return total;
+      return directQuestions;
     };
 
-    // Sort children by name
+    // Sort children by question count (descending) then by name
     const sortChildren = (categories: any[]) => {
       categories.forEach(cat => {
         if (cat.children && cat.children.length > 0) {
-          cat.children.sort((a: any, b: any) => a.name.localeCompare(b.name));
+          cat.children.sort((a: any, b: any) => {
+            // First sort by question count (descending)
+            if (b.questionCount !== a.questionCount) {
+              return b.questionCount - a.questionCount;
+            }
+            // Then by name for equal counts
+            return a.name.localeCompare(b.name);
+          });
           sortChildren(cat.children);
         }
       });

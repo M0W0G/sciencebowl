@@ -67,7 +67,7 @@ export default function AdminPage() {
           <AlertCircle className="w-16 h-16 text-red-500 mx-auto mb-4" />
           <h1 className="text-2xl font-bold text-gray-900 mb-2">Access Denied</h1>
           <p className="text-gray-600 mb-4">Please sign in to access the admin panel.</p>
-          <Button>
+          <Button asChild>
             <a href="/api/auth/login">Sign In</a>
           </Button>
         </div>
@@ -182,7 +182,7 @@ export default function AdminPage() {
             
             <div>
               <h3 className="font-medium text-gray-900 mb-2">2. Prepare Database</h3>
-              <p>Make sure you've run the database migrations and seeded categories:</p>
+              <p>Make sure you&apos;ve run the database migrations and seeded categories:</p>
               <code className="block bg-gray-100 p-2 rounded mt-1 font-mono text-xs">
                 npm run db:migrate && npm run db:seed
               </code>
