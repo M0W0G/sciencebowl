@@ -255,12 +255,11 @@ export async function cleanOldBackups(
 }
 
 // CLI execution
-if (import.meta.url === `file://${process.argv[1]}`) {
+async function main() {
   const args = process.argv.slice(2)
   const command = args[0] || 'backup'
   
-  async function main() {
-    try {
+  try {
       switch (command) {
         case 'backup':
           await createBackup({
@@ -293,11 +292,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
           console.log('  npm run db:backup clean [--days=30] [--dry-run] [--dir=path]')
           break
       }
-    } catch (error) {
-      console.error('❌ Backup operation failed:', error)
-      process.exit(1)
-    }
+  } catch (error) {
+    console.error('❌ Backup operation failed:', error)
+    process.exit(1)
   }
-  
+}
+
+// Only run if executed directly
+if (require.main === module) {
   main()
 }

@@ -263,7 +263,7 @@ export async function checkDataIntegrity() {
   // Check for questions without categories
   const questionsWithoutCategory = await prisma.question.count({
     where: {
-      category: null
+      categoryId: null
     }
   })
   
@@ -349,13 +349,12 @@ export async function runFullMaintenance(dryRun = false) {
 }
 
 // CLI execution
-if (import.meta.url === `file://${process.argv[1]}`) {
+async function main() {
   const args = process.argv.slice(2)
   const command = args[0] || 'full'
   const dryRun = args.includes('--dry-run')
   
-  async function main() {
-    try {
+  try {
       switch (command) {
         case 'analyze':
           await analyzeDatabase()
@@ -386,11 +385,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
           console.log('  npm run db:maintenance [analyze|clean|integrity|indexes|vacuum|full] [--dry-run]')
           break
       }
-    } catch (error) {
-      console.error('❌ Maintenance operation failed:', error)
-      process.exit(1)
-    }
+  } catch (error) {
+    console.error('❌ Maintenance operation failed:', error)
+    process.exit(1)
   }
-  
+}
+
+// Only run if executed directly
+if (require.main === module) {
   main()
 }
