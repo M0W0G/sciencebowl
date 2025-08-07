@@ -200,7 +200,7 @@ export async function GET(
     const assignmentPerformance = team.assignments.map(assignment => {
       const submissions = assignment.submissions
       const avgScore = submissions.length > 0 
-        ? submissions.reduce((sum, sub) => sum + sub.score, 0) / submissions.length 
+        ? submissions.reduce((sum, sub) => sum + (sub.score || 0), 0) / submissions.length 
         : 0
       
       return {
