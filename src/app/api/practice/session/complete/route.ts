@@ -203,35 +203,36 @@ export async function POST(request: NextRequest) {
       try {
         const finalCheck = await prisma.practiceSession.findUnique({
           where: { id: sessionId },
-        select: { 
-          status: true, 
-          timeSpent: true, 
-          completedAt: true,
-          questionsCount: true,
-          correctAnswers: true 
-        }
-      })
-      
-      if (finalCheck?.status === 'COMPLETED') {
-        console.log(`✅ Session ${sessionId} was completed despite API error`)
-        
-        const accuracy = finalCheck.questionsCount > 0 
-          ? (finalCheck.correctAnswers / finalCheck.questionsCount) * 100 
-          : 0
-        
-        return NextResponse.json({
-          success: true,
-          message: 'Session completed successfully (recovered from error)',
-          sessionSummary: {
-            sessionId: sessionId,
-            questionsCount: finalCheck.questionsCount,
-            correctAnswers: finalCheck.correctAnswers,
-            accuracy: Math.round(accuracy * 100) / 100,
-            timeSpent: finalCheck.timeSpent,
-            completedAt: finalCheck.completedAt,
-            recovered: true
+          select: { 
+            status: true, 
+            timeSpent: true, 
+            completedAt: true,
+            questionsCount: true,
+            correctAnswers: true 
           }
         })
+        
+        if (finalCheck?.status === 'COMPLETED') {
+          console.log(`✅ Session ${sessionId} was completed despite API error`)
+          
+          const accuracy = finalCheck.questionsCount > 0 
+            ? (finalCheck.correctAnswers / finalCheck.questionsCount) * 100 
+            : 0
+          
+          return NextResponse.json({
+            success: true,
+            message: 'Session completed successfully (recovered from error)',
+            sessionSummary: {
+              sessionId: sessionId,
+              questionsCount: finalCheck.questionsCount,
+              correctAnswers: finalCheck.correctAnswers,
+              accuracy: Math.round(accuracy * 100) / 100,
+              timeSpent: finalCheck.timeSpent,
+              completedAt: finalCheck.completedAt,
+              recovered: true
+            }
+          })
+        }
       } catch (checkError) {
         console.error('Error checking final session status:', checkError)
       }
