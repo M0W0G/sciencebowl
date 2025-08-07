@@ -26,7 +26,7 @@ async function checkTeamPermission(
   }
 
   return {
-    hasPermission: requiredRoles.includes(membership.role),
+    hasPermission: requiredRoles.some(role => role === membership.role),
     userRole: membership.role
   }
 }
@@ -181,7 +181,7 @@ export async function POST(
     }
 
     const data = validationResult.data
-    const emails = isBulk ? (data as any).emails : [data.email]
+    const emails = isBulk ? (data as any).emails : [(data as any).email]
     const role = data.role as TeamMemberRole
     const message = data.message
 

@@ -150,8 +150,7 @@ export class AnalyticsClient {
         accuracy: cat.accuracy || 0,
         questionsAnswered: cat.questionsAnswered || 0,
         improvement: this.calculateCategoryImprovement(cat, data.accuracyTrend)
-      })),
-      totalCategories: sorted.length // Total unique categories practiced
+      }))
     }
   }
 

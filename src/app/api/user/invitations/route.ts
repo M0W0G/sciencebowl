@@ -57,7 +57,6 @@ export async function GET(request: NextRequest) {
       id: invitation.id,
       token: invitation.token,
       role: invitation.role,
-      message: invitation.message,
       createdAt: invitation.createdAt,
       expiresAt: invitation.expiresAt,
       team: {

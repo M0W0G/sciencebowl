@@ -20,7 +20,7 @@ async function checkTeamPermission(
   }
 
   return {
-    hasPermission: requiredRoles.includes(membership.role),
+    hasPermission: requiredRoles.some(role => role === membership.role),
     userRole: membership.role
   }
 }
@@ -129,7 +129,8 @@ export async function GET(
     }
 
     // Filter sensitive data based on user role
-    const isTeacherOrAbove = [TeamMemberRole.OWNER, TeamMemberRole.TEACHER, TeamMemberRole.ADMIN].includes(userRole!)
+    const teacherRoles = [TeamMemberRole.OWNER, TeamMemberRole.TEACHER, TeamMemberRole.ADMIN]
+    const isTeacherOrAbove = teacherRoles.some(role => role === userRole)
     
     const responseData = {
       id: team.id,

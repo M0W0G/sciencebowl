@@ -30,6 +30,8 @@ Your Science Bowl app has two services:
    - Go to "Connect" tab and copy the DATABASE_URL
    - It will look like: `postgresql://postgres:password@host.railway.app:5432/railway`
 
+Real value: postgresql://postgres:CrBsNPDZAsQyzWiuyqZloYjLuJWBniFZ@nozomi.proxy.rlwy.net:35718/railway
+
 ### Step 2: Deploy Python FastAPI Service (Railway)
 
 1. **Deploy from GitHub**
@@ -47,6 +49,9 @@ Your Science Bowl app has two services:
    INTERNAL_API_KEY=generate_a_random_api_key
    API_KEY_HEADER=X-API-Key
    ```
+   Secret_key = f10bfb8efd4e16a27ee10ecbacadd026
+   INTERNAL_API_KEY=api_xK9mP2vadQ4wL7343kadJC1zD0sE
+
 
 3. **Optional: Add Redis for Caching**
    - In same Railway project, click "New Service"

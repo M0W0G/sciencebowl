@@ -718,9 +718,9 @@ export default function TeamDetailsPage({ params }: { params: Promise<{ teamId: 
                                   setEditingAssignment(assignment.id)
                                   setEditForm({
                                     title: assignment.title,
-                                    description: assignment.description || '',
+                                    description: (assignment as any).description || '',
                                     dueDate: assignment.dueDate ? new Date(assignment.dueDate).toISOString().slice(0, 16) : '',
-                                    status: assignment.status || 'DRAFT'
+                                    status: (assignment as any).status || 'DRAFT'
                                   })
                                   setShowEditDialog(true)
                                 }}

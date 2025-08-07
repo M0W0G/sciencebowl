@@ -9,7 +9,7 @@
  */
 
 import { PrismaClient } from '@prisma/client'
-import * as math from 'mathjs'
+// import * as math from 'mathjs' // Temporarily disabled for deployment
 import { logger } from '@/lib/logger'
 
 const prisma = new PrismaClient()
@@ -127,8 +127,7 @@ export class IRTCalibrator {
         discriminationIndex: validatedParams.discrimination,
         guessingParameter: validatedParams.guessing,
         empiricalDifficulty: this.calculateEmpiricalDifficulty(responses),
-        lastCalibrated: new Date(),
-        calibrationStatus: 'calibrated'
+        lastCalibrated: new Date()
       }
     })
 
@@ -283,7 +282,7 @@ export class IRTCalibrator {
         convergence: {
           iterations: this.maxIterations,
           logLikelihood: bestLL,
-          parameterChanges
+          parameterChanges: paramChanges
         },
         quality: {
           informationMax: this.calculateMaxInformation(bestParams),
@@ -479,11 +478,6 @@ export class IRTCalibrator {
             ]
           }
         ]
-      },
-      where: {
-        responseCount: {
-          gte: this.minResponses
-        }
       },
       orderBy: [
         { responseCount: 'desc' },

@@ -30,7 +30,7 @@ async function checkAssignmentPermission(
 
   const userRole = assignment.team.members[0].role
   return {
-    hasPermission: requiredRoles.includes(userRole),
+    hasPermission: requiredRoles.some(role => role === userRole),
     userRole,
     assignment
   }

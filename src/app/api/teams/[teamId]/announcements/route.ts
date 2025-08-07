@@ -20,7 +20,7 @@ async function checkTeamPermission(
   }
 
   return {
-    hasPermission: requiredRoles.includes(membership.role),
+    hasPermission: requiredRoles.some(role => role === membership.role),
     userRole: membership.role
   }
 }

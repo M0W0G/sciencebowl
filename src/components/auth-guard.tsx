@@ -112,10 +112,10 @@ export function AuthGuard({ children, feature }: AuthGuardProps) {
               <p className="text-gray-600 mb-6">
                 Create a free account or sign in to access this feature and start improving your Science Bowl performance!
               </p>
-              {config.note && (
+              {(config as any).note && (
                 <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-4">
                   <p className="text-sm text-blue-800">
-                    💡 <strong>Note:</strong> {config.note}. <a href="/practice" className="underline font-medium">Try regular practice here</a>.
+                    💡 <strong>Note:</strong> {(config as any).note}. <a href="/practice" className="underline font-medium">Try regular practice here</a>.
                   </p>
                 </div>
               )}

@@ -73,8 +73,7 @@ export async function POST(
     await prisma.teamInvitation.update({
       where: { id: invitation.id },
       data: {
-        status: InvitationStatus.DECLINED,
-        declinedAt: new Date()
+        status: InvitationStatus.DECLINED
       }
     })
 
