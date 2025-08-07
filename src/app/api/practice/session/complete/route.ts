@@ -11,6 +11,8 @@ const completeSessionSchema = z.object({
 })
 
 export async function POST(request: NextRequest) {
+  let sessionId: string | undefined
+  
   try {
     // Get user session
     const session = await getSession(request, NextResponse.next())
@@ -49,7 +51,9 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const { sessionId, finalTimeSpent } = validationResult.data
+    const validatedData = validationResult.data
+    sessionId = validatedData.sessionId
+    const { finalTimeSpent } = validatedData
 
     // Validate session exists and belongs to user
     const existingSession = await prisma.practiceSession.findUnique({
@@ -192,12 +196,13 @@ export async function POST(request: NextRequest) {
     })
 
   } catch (error) {
-    console.error(`❌ Error in completion API for session ${sessionId}:`, error)
+    console.error(`❌ Error in completion API:`, error)
     
     // Check if session was actually completed despite the error
-    try {
-      const finalCheck = await prisma.practiceSession.findUnique({
-        where: { id: sessionId },
+    if (sessionId) {
+      try {
+        const finalCheck = await prisma.practiceSession.findUnique({
+          where: { id: sessionId },
         select: { 
           status: true, 
           timeSpent: true, 
@@ -227,9 +232,9 @@ export async function POST(request: NextRequest) {
             recovered: true
           }
         })
+      } catch (checkError) {
+        console.error('Error checking final session status:', checkError)
       }
-    } catch (checkError) {
-      console.error('Error checking final session status:', checkError)
     }
     
     return NextResponse.json(
