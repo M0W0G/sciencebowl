@@ -8,7 +8,8 @@ import os
 from functools import lru_cache
 from typing import List, Optional
 
-from pydantic import Field, validator
+from typing import Any
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings
 
 
@@ -17,20 +18,24 @@ class Settings(BaseSettings):
     
     # Application settings
     app_name: str = "Adaptive Practice Service"
-    debug: bool = Field(default=False, env="DEBUG")
-    log_level: str = Field(default="INFO", env="LOG_LEVEL")
-    host: str = Field(default="0.0.0.0", env="HOST")
-    port: int = Field(default=8001, env="PORT")
+    debug: bool = Field(default=False)
+    log_level: str = Field(default="INFO")
+    host: str = Field(default="0.0.0.0")
+    port: int = Field(default=8001)
     
-    # Security settings
-    allowed_hosts: List[str] = Field(
-        default=["localhost", "127.0.0.1", "0.0.0.0"],
-        env="ALLOWED_HOSTS"
+    # Security settings - using str initially, then convert
+    allowed_hosts_str: str = Field(
+        default="localhost,127.0.0.1,0.0.0.0",
+        alias="ALLOWED_HOSTS"
     )
-    cors_origins: List[str] = Field(
-        default=["http://localhost:3000", "http://127.0.0.1:3000"],
-        env="CORS_ORIGINS" 
+    cors_origins_str: str = Field(
+        default="http://localhost:3000,http://127.0.0.1:3000",
+        alias="CORS_ORIGINS" 
     )
+    
+    # These will be populated by the validator
+    allowed_hosts: List[str] = []
+    cors_origins: List[str] = []
     
     # Database settings (shared PostgreSQL)
     database_url: str = Field(default="postgresql+asyncpg://postgres:postgres@localhost:5432/sciencebowl", env="DATABASE_URL")
@@ -45,7 +50,8 @@ class Settings(BaseSettings):
     # Authentication settings (Auth0 JWT validation)
     auth0_domain: Optional[str] = Field(default=None, env="AUTH0_DOMAIN")
     auth0_audience: Optional[str] = Field(default=None, env="AUTH0_AUDIENCE") 
-    auth0_algorithms: List[str] = Field(default=["RS256"], env="AUTH0_ALGORITHMS")
+    auth0_algorithms_str: str = Field(default="RS256", alias="AUTH0_ALGORITHMS")
+    auth0_algorithms: List[str] = []
     
     # Security settings
     require_auth: bool = Field(default=True, env="REQUIRE_AUTH")
@@ -73,21 +79,33 @@ class Settings(BaseSettings):
     max_concurrent_sessions: int = Field(default=100, env="MAX_CONCURRENT_SESSIONS")
     session_timeout_minutes: int = Field(default=60, env="SESSION_TIMEOUT_MINUTES")
     
-    @validator("cors_origins", "allowed_hosts", "auth0_algorithms", pre=True)
-    def parse_list_from_string(cls, v):
-        """Parse comma-separated string into list."""
-        if isinstance(v, str):
-            return [item.strip() for item in v.split(",")]
-        return v
+    @model_validator(mode="after")
+    def parse_list_fields(self):
+        """Parse comma-separated strings into lists after model creation."""
+        # Parse allowed_hosts
+        if self.allowed_hosts_str:
+            self.allowed_hosts = [item.strip() for item in self.allowed_hosts_str.split(",")]
+        
+        # Parse cors_origins  
+        if self.cors_origins_str:
+            self.cors_origins = [item.strip() for item in self.cors_origins_str.split(",")]
+        
+        # Parse auth0_algorithms
+        if self.auth0_algorithms_str:
+            self.auth0_algorithms = [item.strip() for item in self.auth0_algorithms_str.split(",")]
+        
+        return self
     
-    @validator("target_success_rate")
+    @field_validator("target_success_rate")
+    @classmethod
     def validate_success_rate(cls, v):
         """Ensure target success rate is between 0 and 1."""
         if not 0.0 <= v <= 1.0:
             raise ValueError("Target success rate must be between 0.0 and 1.0")
         return v
     
-    @validator("difficulty_tolerance")
+    @field_validator("difficulty_tolerance")
+    @classmethod
     def validate_difficulty_tolerance(cls, v):
         """Ensure difficulty tolerance is positive."""
         if v <= 0:
