@@ -6,10 +6,17 @@ Uses Pydantic Settings for environment variable management and validation.
 
 import os
 from functools import lru_cache
-from typing import List, Optional, Any
+from typing import List, Optional, Any, Union
 
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def parse_comma_list(value: Union[str, List[str]]) -> List[str]:
+    """Parse comma-separated string or return list as-is."""
+    if isinstance(value, str):
+        return [item.strip() for item in value.split(",") if item.strip()]
+    return value if value else []
 
 
 class Settings(BaseSettings):
@@ -17,13 +24,7 @@ class Settings(BaseSettings):
     
     model_config = SettingsConfigDict(
         env_file=".env",
-        case_sensitive=False,
-        # Explicitly tell Pydantic which fields to ignore from env
-        fields={
-            'allowed_hosts': {'exclude': True},
-            'cors_origins': {'exclude': True},
-            'auth0_algorithms': {'exclude': True}
-        }
+        case_sensitive=False
     )
     
     # Application settings
@@ -33,19 +34,15 @@ class Settings(BaseSettings):
     host: str = Field(default="0.0.0.0", alias="HOST")
     port: int = Field(default=8001, alias="PORT")
     
-    # Security settings - string fields that will be parsed
-    allowed_hosts_str: str = Field(
+    # Security settings - accept string or list, parse in validator
+    allowed_hosts: Union[str, List[str]] = Field(
         default="localhost,127.0.0.1,0.0.0.0",
         alias="ALLOWED_HOSTS"
     )
-    cors_origins_str: str = Field(
+    cors_origins: Union[str, List[str]] = Field(
         default="http://localhost:3000,http://127.0.0.1:3000",
         alias="CORS_ORIGINS" 
     )
-    
-    # Computed list fields - not loaded from environment
-    allowed_hosts: List[str] = Field(default_factory=list)
-    cors_origins: List[str] = Field(default_factory=list)
     
     # Database settings (shared PostgreSQL)
     database_url: str = Field(default="postgresql+asyncpg://postgres:postgres@localhost:5432/sciencebowl", alias="DATABASE_URL")
@@ -60,8 +57,7 @@ class Settings(BaseSettings):
     # Authentication settings (Auth0 JWT validation)
     auth0_domain: Optional[str] = Field(default=None, alias="AUTH0_DOMAIN")
     auth0_audience: Optional[str] = Field(default=None, alias="AUTH0_AUDIENCE") 
-    auth0_algorithms_str: str = Field(default="RS256", alias="AUTH0_ALGORITHMS")
-    auth0_algorithms: List[str] = Field(default_factory=list)
+    auth0_algorithms: Union[str, List[str]] = Field(default="RS256", alias="AUTH0_ALGORITHMS")
     
     # Security settings
     require_auth: bool = Field(default=True, alias="REQUIRE_AUTH")
@@ -89,22 +85,11 @@ class Settings(BaseSettings):
     max_concurrent_sessions: int = Field(default=100, alias="MAX_CONCURRENT_SESSIONS")
     session_timeout_minutes: int = Field(default=60, alias="SESSION_TIMEOUT_MINUTES")
     
-    @model_validator(mode="after")
-    def parse_list_fields(self) -> "Settings":
-        """Parse comma-separated strings into lists after model creation."""
-        # Parse allowed_hosts
-        if self.allowed_hosts_str:
-            self.allowed_hosts = [item.strip() for item in self.allowed_hosts_str.split(",")]
-        
-        # Parse cors_origins  
-        if self.cors_origins_str:
-            self.cors_origins = [item.strip() for item in self.cors_origins_str.split(",")]
-        
-        # Parse auth0_algorithms
-        if self.auth0_algorithms_str:
-            self.auth0_algorithms = [item.strip() for item in self.auth0_algorithms_str.split(",")]
-        
-        return self
+    @field_validator("allowed_hosts", "cors_origins", "auth0_algorithms", mode="after")
+    @classmethod
+    def parse_list_fields(cls, v: Union[str, List[str]]) -> List[str]:
+        """Parse comma-separated strings into lists."""
+        return parse_comma_list(v)
     
     @field_validator("target_success_rate")
     @classmethod
