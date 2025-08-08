@@ -11,7 +11,7 @@ export function withSecurityHeaders(response: NextResponse) {
   // Content Security Policy
   response.headers.set(
     'Content-Security-Policy',
-    "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://dev-wa6xszr1wknb820f.us.auth0.com https://api.openai.com https://o447951.ingest.sentry.io https://o4509742686339072.ingest.us.sentry.io https://*.ingest.sentry.io; worker-src 'self' blob:;"
+    "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://dev-wa6xszr1wknb820f.us.auth0.com https://api.openai.com https://o447951.ingest.sentry.io https://o4509742686339072.ingest.us.sentry.io https://*.ingest.sentry.io https://sciencebowl-production.up.railway.app; worker-src 'self' blob:;"
   )
 
   return response
