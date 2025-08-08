@@ -6,15 +6,25 @@ Uses Pydantic Settings for environment variable management and validation.
 
 import os
 from functools import lru_cache
-from typing import List, Optional
+from typing import List, Optional, Any
 
-from typing import Any
 from pydantic import Field, field_validator, model_validator
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     """Application settings loaded from environment variables."""
+    
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        case_sensitive=False,
+        # Explicitly tell Pydantic which fields to ignore from env
+        fields={
+            'allowed_hosts': {'exclude': True},
+            'cors_origins': {'exclude': True},
+            'auth0_algorithms': {'exclude': True}
+        }
+    )
     
     # Application settings
     app_name: str = "Adaptive Practice Service"
@@ -23,7 +33,7 @@ class Settings(BaseSettings):
     host: str = Field(default="0.0.0.0", alias="HOST")
     port: int = Field(default=8001, alias="PORT")
     
-    # Security settings - using str initially, then convert
+    # Security settings - string fields that will be parsed
     allowed_hosts_str: str = Field(
         default="localhost,127.0.0.1,0.0.0.0",
         alias="ALLOWED_HOSTS"
@@ -33,9 +43,9 @@ class Settings(BaseSettings):
         alias="CORS_ORIGINS" 
     )
     
-    # These will be populated by the validator
-    allowed_hosts: List[str] = Field(default_factory=list, exclude=True)
-    cors_origins: List[str] = Field(default_factory=list, exclude=True)
+    # Computed list fields - not loaded from environment
+    allowed_hosts: List[str] = Field(default_factory=list)
+    cors_origins: List[str] = Field(default_factory=list)
     
     # Database settings (shared PostgreSQL)
     database_url: str = Field(default="postgresql+asyncpg://postgres:postgres@localhost:5432/sciencebowl", alias="DATABASE_URL")
@@ -51,7 +61,7 @@ class Settings(BaseSettings):
     auth0_domain: Optional[str] = Field(default=None, alias="AUTH0_DOMAIN")
     auth0_audience: Optional[str] = Field(default=None, alias="AUTH0_AUDIENCE") 
     auth0_algorithms_str: str = Field(default="RS256", alias="AUTH0_ALGORITHMS")
-    auth0_algorithms: List[str] = Field(default_factory=list, exclude=True)
+    auth0_algorithms: List[str] = Field(default_factory=list)
     
     # Security settings
     require_auth: bool = Field(default=True, alias="REQUIRE_AUTH")
@@ -80,7 +90,7 @@ class Settings(BaseSettings):
     session_timeout_minutes: int = Field(default=60, alias="SESSION_TIMEOUT_MINUTES")
     
     @model_validator(mode="after")
-    def parse_list_fields(self):
+    def parse_list_fields(self) -> "Settings":
         """Parse comma-separated strings into lists after model creation."""
         # Parse allowed_hosts
         if self.allowed_hosts_str:
@@ -111,10 +121,6 @@ class Settings(BaseSettings):
         if v <= 0:
             raise ValueError("Difficulty tolerance must be positive")
         return v
-    
-    class Config:
-        env_file = ".env"
-        case_sensitive = False
 
 
 @lru_cache()
